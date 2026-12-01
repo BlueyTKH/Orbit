@@ -10,6 +10,7 @@ struct BatteryMenuSnapshot: Equatable, Sendable {
     var lowPower = false
     var inputWatts: Double?
     var batteryWatts: Double?
+    var measuredSystemWatts: Double?
     var adapterRating: Int?
     var volts: Double?
     var amps: Double?
@@ -24,6 +25,7 @@ struct BatteryMenuSnapshot: Equatable, Sendable {
     var history: [BatteryMenuPoint] = []
 
     var systemWatts: Double? {
+        if let measuredSystemWatts { return measuredSystemWatts }
         if pluggedIn {
             guard let inputWatts, let batteryWatts, inputWatts - batteryWatts >= -0.5 else { return nil }
             return max(0, inputWatts - batteryWatts)
@@ -41,11 +43,51 @@ struct BatteryMenuSnapshot: Equatable, Sendable {
         if abs(batteryWatts) < 0.5 { return "Battery resting" }
         return batteryWatts > 0 ? "Into the battery" : "From the battery"
     }
+    mutating func updatePower(from reading: Self) {
+        level = reading.level
+        pluggedIn = reading.pluggedIn
+        charging = reading.charging
+        full = reading.full
+        lowPower = reading.lowPower
+        inputWatts = reading.inputWatts
+        batteryWatts = reading.batteryWatts
+        measuredSystemWatts = reading.measuredSystemWatts
+        adapterRating = reading.adapterRating
+        volts = reading.volts
+        amps = reading.amps
+        cycles = reading.cycles
+        capacity = reading.capacity
+        designCapacity = reading.designCapacity
+        if condition == nil { health = reading.health }
+    }
+
     static func watts(_ value: Double?) -> String {
         value.map { String(format: "%.1f W", abs($0)) } ?? "—"
     }
     static func validWatts(_ value: Double?) -> Double? {
         value.flatMap { $0.isFinite && abs($0) <= 500 ? $0 : nil }
+    }
+
+    mutating func applyHardwarePower(adapterWatts: Double?, batteryMilliwatts: Double?, systemWatts: Double?) {
+        if pluggedIn, let adapter = Self.validWatts(adapterWatts), adapter >= 0 {
+            inputWatts = adapter
+        }
+        if let battery = Self.validWatts(batteryMilliwatts.map { $0 / 1000 }),
+           pluggedIn || battery <= 0 {
+            batteryWatts = battery
+        }
+        measuredSystemWatts = Self.validWatts(systemWatts).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    static func readLivePower() -> Self {
+        var snapshot = read()
+        let smc = SMC.shared
+        snapshot.applyHardwarePower(
+            adapterWatts: snapshot.pluggedIn ? smc.powerReading("PDTR") : nil,
+            batteryMilliwatts: snapshot.level == nil ? nil : smc.powerReading("B0AP"),
+            systemWatts: smc.powerReading("PSTR")
+        )
+        return snapshot
     }
     static func parse(_ data: [String: Any], lowPower: Bool) -> Self {
         func number(_ key: String) -> Double? { (data[key] as? NSNumber)?.doubleValue }

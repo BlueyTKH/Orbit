@@ -511,7 +511,20 @@ class StatsManager: ObservableObject {
     }
     
     // MARK: - Smart Monitoring
-    func updateMonitoringState(notchIsOpen: Bool, currentView: String) {
+    private var displayDemand = StatsDisplayDemand()
+    private let legacySourceID = UUID()
+
+    func updateMonitoringState(notchIsOpen: Bool, currentView: String, sourceID: UUID? = nil) {
+        displayDemand.update(sourceID ?? legacySourceID, isOpen: notchIsOpen, isStats: currentView == "stats")
+        applyMonitoringState(notchIsOpen: displayDemand.anyOpen, currentView: displayDemand.needsStats ? "stats" : "other")
+    }
+
+    func removeMonitoringSource(_ sourceID: UUID) {
+        displayDemand.remove(sourceID)
+        applyMonitoringState(notchIsOpen: displayDemand.anyOpen, currentView: displayDemand.needsStats ? "stats" : "other")
+    }
+
+    private func applyMonitoringState(notchIsOpen: Bool, currentView: String) {
         let notchState = notchIsOpen ? "open" : "closed"
         
         // Only react to actual state changes
@@ -531,7 +544,8 @@ class StatsManager: ObservableObject {
             // Start monitoring after 3.5 seconds (when notch is open and stats tab is active)
             delayedStartTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
                 DispatchQueue.main.async {
-                    self?.startMonitoring()
+                    guard let self, self.shouldMonitorForStats, Defaults[.enableStatsFeature] else { return }
+                    self.startMonitoring()
                 }
             }
         } else {
@@ -656,7 +670,8 @@ class StatsManager: ObservableObject {
 
         delayedStopTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             DispatchQueue.main.async {
-                self?.stopMonitoring()
+                guard let self, !self.shouldMonitorForStats else { return }
+                self.stopMonitoring()
             }
         }
     }
@@ -1541,4 +1556,15 @@ class StatsManager: ObservableObject {
         guard result == MemoryLayout<proc_taskinfo>.size else { return 0 }
         return taskInfo.pti_resident_size
     }
+}
+
+/// Each visible panel owns a request; a closed sibling cannot cancel it.
+struct StatsDisplayDemand {
+    private var viewers: [UUID: (isOpen: Bool, isStats: Bool)] = [:]
+    var anyOpen: Bool { viewers.values.contains { $0.isOpen } }
+    var needsStats: Bool { viewers.values.contains { $0.isOpen && $0.isStats } }
+    mutating func update(_ id: UUID, isOpen: Bool, isStats: Bool) {
+        viewers[id] = (isOpen, isStats)
+    }
+    mutating func remove(_ id: UUID) { viewers.removeValue(forKey: id) }
 }

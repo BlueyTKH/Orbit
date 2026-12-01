@@ -23,6 +23,91 @@
 import SwiftUI
 import Defaults
 
+/// A shared visual language for Orbit's transient system controls.
+struct IslandSystemControl {
+    let type: SneakContentType
+    let value: CGFloat
+    let symbol: String
+    let title: String
+    let tint: Color
+
+    init?(type: SneakContentType, value: CGFloat, icon: String = "", headphones: Bool = false) {
+        self.type = type
+        let level = value.isFinite ? min(1, max(0, value)) : 0
+        self.value = level
+        switch type {
+        case .volume:
+            title = String(localized: "Volume")
+            tint = Color(red: 0.49, green: 0.77, blue: 1)
+            let wave = level < 0.34 ? 1 : level < 0.67 ? 2 : 3
+            symbol = !icon.isEmpty ? icon : level == 0 ? "speaker.slash.fill"
+                : headphones ? "headphones" : "speaker.wave.\(wave).fill"
+        case .brightness:
+            title = String(localized: "Brightness")
+            tint = Color(red: 1, green: 0.78, blue: 0.40)
+            symbol = icon.isEmpty ? (level < 0.5 ? "sun.min.fill" : "sun.max.fill") : icon
+        case .backlight:
+            title = String(localized: "Backlight")
+            tint = level == 0 ? Color(red: 0.69, green: 0.73, blue: 0.80)
+                : Color(red: 0.75, green: 0.69, blue: 1)
+            symbol = level == 0 ? "light.min" : "light.max"
+        case .mic:
+            title = String(localized: "Mic")
+            tint = level == 0 ? Color(red: 0.69, green: 0.73, blue: 0.80) : .mint
+            symbol = level == 0 ? "mic.slash.fill" : "mic.fill"
+        default:
+            return nil
+        }
+    }
+
+    var isMicrophone: Bool { type == .mic }
+    var showsMeter: Bool { !isMicrophone && type != .backlight }
+    var colorMode: ProgressColorMode? { type == .volume ? .volume : nil }
+
+    var readout: String {
+        if isMicrophone {
+            return value == 0 ? String(localized: "Muted") : String(localized: "Unmuted")
+        }
+        if type == .backlight { return value == 0 ? String(localized: "Off") : String(localized: "On") }
+        return "\(Int((value * 100).rounded()))%"
+    }
+}
+
+struct IslandControlGlyph: View {
+    let control: IslandSystemControl
+    var compact = false
+
+    var body: some View {
+        Image(systemName: control.symbol)
+            .font(.system(size: compact ? 10 : 11, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(control.tint)
+            .contentTransition(.symbolEffect)
+            .frame(width: compact ? 22 : 24, height: compact ? 16 : 18)
+            .background(control.tint.opacity(0.15), in: Capsule())
+            .accessibilityHidden(true)
+    }
+}
+
+struct IslandControlValue: View {
+    let control: IslandSystemControl
+    var compact = false
+
+    var body: some View {
+        Text(control.readout)
+            .font(.system(size: compact ? 10 : 11, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(control.tint)
+            .contentTransition(.numericText())
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .padding(.horizontal, 2)
+            .frame(width: control.showsMeter ? 38 : nil)
+            .frame(minHeight: 15)
+            .background(control.tint.opacity(0.11), in: Capsule())
+    }
+}
+
 struct SystemEventIndicatorModifier: View {
     @EnvironmentObject var vm: DynamicIslandViewModel
     @Binding var eventType: SneakContentType
@@ -40,37 +125,29 @@ struct SystemEventIndicatorModifier: View {
     @Default(.showProgressPercentages) private var showProgressPercentages
     
     var body: some View {
+        if let control = IslandSystemControl(type: eventType, value: value, icon: icon) {
+            HStack(spacing: 8) {
+                IslandControlGlyph(control: control)
+                Text(control.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                if !control.showsMeter {
+                    Spacer(minLength: 0)
+                } else {
+                    DraggableProgressBar(value: $value, colorMode: control.colorMode, controlTint: control.tint)
+                }
+                IslandControlValue(control: control)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            existingIndicator
+        }
+    }
+
+    private var existingIndicator: some View {
         HStack(spacing: 14) {
             switch (eventType) {
-                case .volume:
-                    if icon.isEmpty {
-                        Image(systemName: SpeakerSymbol(value))
-                            .contentTransition(.interpolate)
-                            .symbolVariant(value > 0 ? .none : .slash)
-                            .frame(width: 20, height: 15, alignment: .leading)
-                    } else {
-                        Image(systemName: icon)
-                            .contentTransition(.interpolate)
-                            .opacity(value.isZero ? 0.6 : 1)
-                            .scaleEffect(value.isZero ? 0.85 : 1)
-                            .frame(width: 20, height: 15, alignment: .leading)
-                    }
-                case .brightness:
-                    Image(systemName: "sun.max.fill")
-                        .contentTransition(.symbolEffect)
-                        .frame(width: 20, height: 15)
-                        .foregroundStyle(.white)
-                case .backlight:
-                    Image(systemName: BacklightSymbol(value))
-                        .contentTransition(.symbolEffect)
-                        .frame(width: 20, height: 15)
-                        .foregroundStyle(.white)
-                case .mic:
-                    Image(systemName: "mic")
-                        .symbolVariant(value > 0 ? .none : .slash)
-                        .contentTransition(.interpolate)
-                        .frame(width: 20, height: 15)
-                        .foregroundStyle(.white)
                 case .bluetoothAudio:
                     if value == -1, let mode = AirPodsListeningMode.fromHUDSymbol(icon) {
                         AirPodsListeningModeSymbol(mode: mode)
@@ -87,18 +164,6 @@ struct SystemEventIndicatorModifier: View {
                     EmptyView()
             }
             switch eventType {
-            case .mic:
-                Text(value > 0 ? "Mic unmuted" : "Mic muted")
-                    .foregroundStyle(.gray)
-                    .lineLimit(1)
-                    .allowsTightening(true)
-                    .contentTransition(.numericText())
-            case .volume:
-                VolumeProgressSection(value: $value, showPercentages: true)
-            case .brightness:
-                ProgressSection(value: $value, showPercentages: true)
-            case .backlight:
-                ProgressSection(value: $value, showPercentages: true)
             case .bluetoothAudio:
                 if value == -1, let mode = AirPodsListeningMode.fromHUDSymbol(icon) {
                     Text(mode.displayName)
@@ -123,24 +188,7 @@ struct SystemEventIndicatorModifier: View {
         .imageScale(.large)
     }
     
-    func SpeakerSymbol(_ value: CGFloat) -> String {
-        switch(value) {
-            case 0:
-                return "speaker.slash"
-            case 0...0.3:
-                return "speaker.wave.1"
-            case 0.3...0.8:
-                return "speaker.wave.2"
-            case 0.8...1:
-                return "speaker.wave.3"
-            default:
-                return "speaker.wave.2"
-        }
-    }
 
-    func BacklightSymbol(_ value: CGFloat) -> String {
-        value >= 0.5 ? "light.max" : "light.min"
-    }
 }
 
 struct ProgressSection: View {
@@ -154,17 +202,6 @@ struct ProgressSection: View {
             PercentageLabel(value: value, isVisible: showPercentages)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct VolumeProgressSection: View {
-    @Binding var value: CGFloat
-    var showPercentages: Bool
-    
-    var body: some View {
-        ProgressSection(value: $value, showPercentages: showPercentages, colorMode: .volume)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityLabel(value.isZero ? "Volume muted" : "Volume")
     }
 }
 
@@ -217,6 +254,7 @@ struct DraggableProgressBar: View {
     @EnvironmentObject var vm: DynamicIslandViewModel
     @Binding var value: CGFloat
     var colorMode: ProgressColorMode? = nil
+    var controlTint: Color? = nil
     
     @State private var isDragging = false
     @Default(.progressBarStyle) private var progressBarStyle
@@ -233,17 +271,18 @@ struct DraggableProgressBar: View {
                 Group {
                     if progressBarStyle == .segmented {
                         // Segmented progress bar - completely different layout
-                        SegmentedProgressContent(value: value, geometry: geo)
+                        SegmentedProgressContent(value: normalizedValue, geometry: geo, controlTint: controlTint)
                     } else {
                         // Traditional capsule-based progress bar
                         ZStack(alignment: .leading) {
                             Capsule()
-                                .fill(.tertiary)
+                                .fill(controlTint.map { AnyShapeStyle($0.opacity(0.22)) } ?? AnyShapeStyle(.tertiary))
                             progressFill(width: geo.size.width)
-                                .opacity(value.isZero ? 0 : 1)
+                                .opacity(normalizedValue.isZero ? 0 : 1)
                         }
                     }
                 }
+                .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { gesture in
@@ -259,11 +298,15 @@ struct DraggableProgressBar: View {
                         }
                 )
             }
-            .frame(height: inlineHUD ? (isDragging ? 8 : 5) : (isDragging ? 9 : 6))
+            .frame(height: controlTint != nil ? (isDragging ? 8 : 6)
+                : inlineHUD ? (isDragging ? 8 : 5) : (isDragging ? 9 : 6))
         }
     }
     
+    private var normalizedValue: CGFloat { value.isFinite ? min(1, max(0, value)) : 0 }
+
     private func updateValue(gesture: DragGesture.Value, in geometry: GeometryProxy) {
+        guard geometry.size.width > 0 else { return }
         let dragPosition = gesture.location.x
         let newValue = dragPosition / geometry.size.width
         
@@ -271,8 +314,8 @@ struct DraggableProgressBar: View {
     }
 
     private func progressFill(width: CGFloat) -> some View {
-        let clampedWidth = max(0, min(width * value, width))
-        let accentColor = Defaults[.accentColor]
+        let clampedWidth = max(0, min(width * normalizedValue, width))
+        let accentColor = useAccentColor ? Defaults[.accentColor] : (controlTint ?? .white)
         let shadowColor: Color = {
             guard useShadow else { return .clear }
             if useAccentColor {
@@ -284,7 +327,7 @@ struct DraggableProgressBar: View {
         return Group {
             if shouldUseColorCoding, let mode = colorMode?.colorCodingMode {
                 Capsule()
-                    .fill(ColorCodedProgressBar.shapeStyle(for: value, mode: mode, smoothGradient: useSmoothColorGradient))
+                    .fill(ColorCodedProgressBar.shapeStyle(for: normalizedValue, mode: mode, smoothGradient: useSmoothColorGradient))
                     .frame(width: clampedWidth)
                     .shadow(color: shadowColor, radius: useShadow ? 8 : 0, x: 3)
             } else {
@@ -292,7 +335,7 @@ struct DraggableProgressBar: View {
                 case .gradient:
                     Capsule()
                         .fill(LinearGradient(
-                            colors: useAccentColor
+                            colors: (useAccentColor || controlTint != nil)
                                 ? [accentColor, accentColor.ensureMinimumBrightness(factor: 0.2)]
                                 : [.white, .white.opacity(0.2)],
                             startPoint: .trailing,
@@ -302,7 +345,7 @@ struct DraggableProgressBar: View {
                         .shadow(color: shadowColor, radius: useShadow ? 8 : 0, x: 3)
                 case .hierarchical:
                     Capsule()
-                        .fill(useAccentColor ? accentColor : .white)
+                        .fill(accentColor)
                         .frame(width: clampedWidth)
                         .shadow(color: shadowColor, radius: useShadow ? 8 : 0, x: 3)
                 case .segmented:
@@ -327,6 +370,7 @@ struct DraggableProgressBar: View {
 struct SegmentedProgressContent: View {
     let value: CGFloat
     let geometry: GeometryProxy
+    var controlTint: Color? = nil
     
     private let segmentCount = 16
     @State private var glowIndex: Int? = nil
@@ -334,8 +378,7 @@ struct SegmentedProgressContent: View {
     
     var body: some View {
         let spacing: CGFloat = 1.5
-    let computed = (geometry.size.width - CGFloat(segmentCount - 1) * spacing) / CGFloat(segmentCount)
-    let barWidth = max(3.0, computed)
+        let barWidth = max(0, (geometry.size.width - CGFloat(segmentCount - 1) * spacing) / CGFloat(segmentCount))
         let activeCount = Int(round(value * CGFloat(segmentCount)))
         
         HStack(spacing: spacing) {
@@ -358,7 +401,7 @@ struct SegmentedProgressContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
-        .opacity(value.isZero ? 0 : 1)
+        .opacity(value.isZero && controlTint == nil ? 0 : 1)
         .onChange(of: value) { old, newVal in
             handleGlow(oldValue: old, newValue: newVal)
         }
@@ -369,9 +412,9 @@ struct SegmentedProgressContent: View {
             if Defaults[.systemEventIndicatorUseAccent] {
                 return Defaults[.accentColor]
             }
-            return .white
+            return controlTint ?? .white
         } else {
-            return .white.opacity(0.15)
+            return (controlTint ?? .white).opacity(0.18)
         }
     }
     

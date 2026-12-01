@@ -255,6 +255,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
             return
         }
         DispatchQueue.main.async {
+            if type == .backlight && status && NotchBriefingManager.shared.suppressesBacklight { return }
             if type == .desktop && status {
                 guard Defaults[.enableDesktopSwitchIndicator],
                       DesktopSwitchManager.canPresent(over: self.sneakPeek) else { return }

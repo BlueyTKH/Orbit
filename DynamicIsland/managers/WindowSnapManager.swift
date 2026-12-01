@@ -195,9 +195,15 @@ final class WindowSnapManager: ObservableObject {
         let point = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) else { return }
         let topInset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
-        let nearTop = abs(point.x - screen.frame.midX) <= 260 && point.y >= screen.frame.maxY - topInset - 38
+        let restingSize = getClosedNotchSize(screen: screen.localizedName)
+        let restingTop = screen.frame.maxY - floatingIslandTopInset(for: screen.localizedName)
+        let activationFrame = CGRect(x: screen.frame.midX - restingSize.width / 2,
+                                     y: restingTop - restingSize.height,
+                                     width: restingSize.width, height: restingSize.height)
         let frame = CGRect(x: screen.frame.midX - 180, y: screen.frame.maxY - topInset - 90, width: 360, height: topInset + 90)
-        if nearTop || (dragPanel?.isVisible == true && frame.insetBy(dx: -80, dy: -70).contains(point)) {
+        // An open chooser remains reachable, but cannot activate a different display's chooser.
+        let presentedFrame = dragPanel?.isVisible == true && dragPresentationFrame == frame ? frame : nil
+        if Self.shouldShowDragCue(at: point, activationFrame: activationFrame, presentedFrame: presentedFrame) {
             if dragPanel == nil {
                 let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 panel.level = .mainMenu + 4; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
@@ -231,6 +237,10 @@ final class WindowSnapManager: ObservableObject {
             let tilesFrame = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 90)
             dragSelection = Self.selection(at: point, panelFrame: tilesFrame)
         } else { dragPanel?.orderOut(nil); dragSelection = nil }
+    }
+
+    nonisolated static func shouldShowDragCue(at point: CGPoint, activationFrame: CGRect, presentedFrame: CGRect?) -> Bool {
+        activationFrame.contains(point) || (presentedFrame?.insetBy(dx: -12, dy: -12).contains(point) ?? false)
     }
 
     nonisolated static func selection(at point: CGPoint, panelFrame: CGRect) -> NotchSnapLayout? {

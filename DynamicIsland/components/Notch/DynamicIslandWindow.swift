@@ -50,6 +50,7 @@ class DynamicIslandWindow: NSPanel {
         titlebarAppearsTransparent = true
         backgroundColor = .clear
         isMovable = false
+        isRestorable = false
         
         collectionBehavior = Self.pinnedCollectionBehavior
         
@@ -60,6 +61,20 @@ class DynamicIslandWindow: NSPanel {
         ScreenCaptureVisibilityManager.shared.register(self, scope: .entireInterface)
     }
     
+    // This panel has no user-controlled position. AppKit's normal window
+    // constraint can move its frame away from the display edge on a resize.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
+    static func anchoredFrame(size: CGSize, screenFrame: CGRect, topBleed: CGFloat) -> CGRect {
+        let width = min(size.width, screenFrame.width).rounded()
+        let height = min(size.height, screenFrame.height + topBleed).rounded()
+        return CGRect(x: (screenFrame.midX - width / 2).rounded(),
+                      y: screenFrame.maxY + topBleed - height,
+                      width: width, height: height)
+    }
+
     override var canBecomeKey: Bool {
         true
     }

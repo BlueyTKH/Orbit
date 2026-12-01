@@ -45,7 +45,7 @@ struct TimerLiveActivity: View {
         max(0, vm.effectiveClosedNotchHeight - (isHovering ? 0 : 12))
     }
 
-    private var wingPadding: CGFloat { 16 }
+    private var wingPadding: CGFloat { 8 }
     private var ringStrokeWidth: CGFloat { 3 }
     private var transientLabelDuration: TimeInterval { 4 }
 
@@ -64,10 +64,10 @@ struct TimerLiveActivity: View {
     private var infoContentWidth: CGFloat {
         guard showsInfoSection else { return 0 }
         if shouldDisplayLabel {
-            let textWidth = min(max(titleTextWidth, 44), 220)
+            let textWidth = min(max(titleTextWidth, 44), 120)
             return textWidth
         } else {
-            return min(max(notchContentHeight * 1.4, 64), 220)
+            return min(max(notchContentHeight * 1.4, 64), 120)
         }
     }
 
@@ -77,10 +77,10 @@ struct TimerLiveActivity: View {
     }
 
     private var leftWingWidth: CGFloat {
-        // Only reserve the outer half of the wing padding so the icon sits flush
-        // against the notch (matching the album-art / Toggl layout) instead of
-        // leaving an empty gap between the icon and the notch body.
-        var width = iconWidth + wingPadding / 2
+        // Keep the camera centred, but anchor each wing's content at its outer
+        // edge. Extra width needed by the opposite wing belongs beside the
+        // camera lane, not outside the icon or countdown.
+        var width = iconWidth + wingPadding
         if showsInfoSection {
             width += 8 + infoWidth
         }
@@ -104,7 +104,7 @@ struct TimerLiveActivity: View {
         if showsCountdown {
             width += countdownWidth
         }
-        let leftContent = iconWidth + wingPadding / 2 + (showsInfoSection ? 8 + infoWidth : 0)
+        let leftContent = iconWidth + wingPadding + (showsInfoSection ? 8 + infoWidth : 0)
         return max(width, leftContent)
     }
 
@@ -246,8 +246,7 @@ struct TimerLiveActivity: View {
                         infoSection
                     }
                 }
-                .padding(.trailing, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
     }
 
@@ -272,9 +271,9 @@ struct TimerLiveActivity: View {
                             .padding(.leading, ringOnRight ? contentSpacing : 0)
                     }
                 }
-                // Keep the countdown just outside the camera lane with an 8pt gutter.
-                .padding(.leading, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                // The shared 16pt shell inset owns rounded-end clearance.
+                // Wing measurement separately reserves the camera gutter.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
     }
     
@@ -473,6 +472,6 @@ struct TimerFinishedPopup: View {
 
 enum TimerWingGeometry {
     static func countdownWidth(measured: CGFloat) -> CGFloat {
-        max(measured + 8, 40)
+        max(ceil(measured), 1)
     }
 }

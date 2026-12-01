@@ -83,7 +83,12 @@ enum PartialDownload {
 @Observable
 @MainActor
 class DownloadManager {
+    #if DEBUG
+    static let shared = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        ? DownloadManager(monitoringDisabledForTesting: true) : DownloadManager()
+    #else
     static let shared = DownloadManager()
+    #endif
     
     private(set) var isDownloading: Bool = false
     private(set) var isDownloadCompleted: Bool = false

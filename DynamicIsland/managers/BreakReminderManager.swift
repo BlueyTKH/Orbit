@@ -6,8 +6,8 @@ import SwiftUI
 
 enum BreakReminderPhase: Equatable {
     case idle, invited, resting, completed
-    var showsPreview: Bool { self == .invited || self == .completed }
-    var keepsNotchClosed: Bool { showsPreview }
+    var showsPreview: Bool { self == .invited }
+    var keepsNotchClosed: Bool { self == .invited || self == .completed }
 }
 
 /// A scheduled reminder is an invitation, never an automatically started rest.
@@ -58,11 +58,16 @@ struct BreakReminderSession: Equatable {
 
 /// Break-only envelope; other activities keep their existing sizes.
 enum BreakReminderLayout {
-    static let previewHeight: CGFloat = 78
+    static let previewHeight: CGFloat = 64
+    static let restingWingWidth: CGFloat = 62
+
+    static func islandSize(phase: BreakReminderPhase) -> CGSize {
+        phase.showsPreview ? CGSize(width: 210, height: 57) : CGSize(width: 130, height: 28)
+    }
     static func size(phase: BreakReminderPhase, isOpen: Bool, closedSize: CGSize, openSize: CGSize) -> CGSize {
         guard phase != .idle else { return isOpen ? openSize : closedSize }
         if isOpen { return openSize }
-        return CGSize(width: phase.showsPreview ? max(340, closedSize.width + 140) : closedSize.width + 160,
+        return CGSize(width: phase.showsPreview ? max(320, closedSize.width + 128) : closedSize.width + restingWingWidth * 2,
                       height: closedSize.height + (phase.showsPreview ? previewHeight : 0))
     }
 }
@@ -148,7 +153,7 @@ final class BreakReminderManager: NSObject, ObservableObject {
         let didComplete = updated.advance(now: now)
         guard updated != session else { return }
         session = updated
-        if didComplete { playCompletionSound() }
+        if didComplete && Defaults[.breakCompletionSound] { playCompletionSound() }
         if phase == .idle {
             completionSoundPlayer?.stop()
             resetWork()
@@ -214,38 +219,40 @@ struct BreakReminderNotchView: View {
             Color.clear.frame(height: vm.effectiveClosedNotchHeight)
         } else if compact {
             HStack(spacing: 0) {
-                Label("Rest", systemImage: "eye").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.mint).frame(width: 80)
+                Group {
+                    if phase == .completed {
+                        Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                    } else {
+                        Label("Rest", systemImage: "eye")
+                    }
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.mint).frame(width: BreakReminderLayout.restingWingWidth)
                 Color.clear.frame(width: vm.closedNotchSize.width)
                 Group {
                     if (phase == .completed) {
                         Button("Done") { reminder.finish() }.buttonStyle(.plain).foregroundStyle(.mint)
-                            .accessibilityLabel("Complete rest break")
+                            .accessibilityLabel("Break complete, dismiss")
                     } else {
-                        Text("\(reminder.secondsRemaining)s").monospacedDigit().foregroundStyle(.white)
+                        BreakCountdownChip(reminder: reminder)
                     }
-                }.font(.system(size: 13, weight: .semibold)).frame(width: 80)
+                }.font(.system(size: 13, weight: .semibold)).frame(width: BreakReminderLayout.restingWingWidth)
             }.frame(height: vm.effectiveClosedNotchHeight)
         } else if phase.showsPreview && vm.notchState == .closed {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(phase == .invited ? "Time for a short break" : "Break complete",
-                      systemImage: phase == .invited ? "eye" : "checkmark.circle")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.mint)
-                HStack(spacing: 8) {
-                    Text(phase == .invited ? "Rest your eyes for a moment." : "Ready when you are.")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.85)
-                    Spacer(minLength: 4)
-                    if phase == .invited {
-                        previewButton("Skip", prominent: false) { reminder.skip() }
-                        previewButton("Start", prominent: true) { reminder.startBreak() }
-                    } else {
-                        previewButton("Done", prominent: true) { reminder.finish() }
-                    }
+            HStack(spacing: 9) {
+                BreakReminderGlyph(phase: phase)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Take a break")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white).lineLimit(1)
+                    Text("Rest your eyes for \(max(1, Defaults[.breakDurationSeconds]))s")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
                 }
+                Spacer(minLength: 2)
+                BreakReminderActions(phase: phase, reminder: reminder)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 17)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(spacing: 16) {
@@ -283,17 +290,6 @@ struct BreakReminderNotchView: View {
         }
     }
 
-    private func previewButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(prominent ? .black : .white)
-                .frame(width: 46, height: 26)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .background(prominent ? Color.mint.opacity(0.8) : Color.white.opacity(0.12), in: Capsule())
-    }
-
     private var progressRing: some View {
         let progress = BreakReminderManager.progress(until: reminder.breakDeadline, duration: reminder.breakDuration, now: reminder.now)
         return ZStack {
@@ -312,7 +308,7 @@ struct BreakReminderNotchView: View {
                     .animation(.smooth(duration: 0.2), value: reminder.secondsRemaining)
             }
         }
-        .frame(width: 64, height: 64)
+        .frame(width: 54, height: 54)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((phase == .completed) ? "Eye break complete" : "\(reminder.secondsRemaining) seconds remaining")
     }
@@ -335,6 +331,117 @@ struct BreakReminderNotchView: View {
         }
         .buttonStyle(.plain)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+private struct BreakReminderGlyph: View {
+    let phase: BreakReminderPhase
+
+    var body: some View {
+        Image(systemName: phase == .completed ? "checkmark" : "eye")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.mint)
+            .frame(width: 30, height: 30)
+            .background(.mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct BreakReminderActions: View {
+    let phase: BreakReminderPhase
+    let reminder: BreakReminderManager
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if phase == .invited {
+                action("Skip", primary: false) { reminder.skip() }
+                action("Start", primary: true) { reminder.startBreak() }
+            } else if phase == .completed {
+                action("Done", primary: true) { reminder.finish() }
+            }
+        }
+    }
+
+    private func action(_ label: String, primary: Bool, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(label)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(primary ? .black : .white)
+                .frame(minWidth: 42, minHeight: 24)
+                .background(primary ? Color.mint : Color.white.opacity(0.12), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct BreakCountdownChip: View {
+    @ObservedObject var reminder: BreakReminderManager
+
+    var body: some View {
+        let progress = BreakReminderManager.progress(until: reminder.breakDeadline,
+            duration: reminder.breakDuration, now: reminder.now)
+        HStack(spacing: 4) {
+            ZStack {
+                Circle().stroke(.mint.opacity(0.23), lineWidth: 1.5)
+                Circle().trim(from: 0, to: progress)
+                    .stroke(.mint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 10, height: 10)
+            Text("\(reminder.secondsRemaining)s").monospacedDigit().contentTransition(.numericText(countsDown: true))
+        }
+        .font(.system(size: 11, weight: .semibold, design: .rounded))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 3)
+        .background(.mint.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(reminder.secondsRemaining) seconds remaining")
+    }
+}
+
+struct BreakReminderIslandView: View {
+    @ObservedObject private var reminder = BreakReminderManager.shared
+    let phase: BreakReminderPhase
+
+    var body: some View {
+        let size = BreakReminderLayout.islandSize(phase: phase)
+        Group {
+            if phase.showsPreview {
+                VStack(alignment: .leading, spacing: 3) {
+                    Label("Take a break", systemImage: "eye")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.mint)
+                    HStack {
+                        Text("\(max(1, Defaults[.breakDurationSeconds]))s rest")
+                            .font(.caption2).foregroundStyle(.white.opacity(0.7))
+                        Spacer()
+                        BreakReminderActions(phase: phase, reminder: reminder)
+                    }
+                }
+            } else if phase == .completed {
+                Button { reminder.finish() } label: {
+                    Label("Break complete", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.mint)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Break complete, dismiss")
+            } else {
+                HStack(spacing: 8) {
+                    Label("Rest", systemImage: "eye")
+                        .foregroundStyle(.mint)
+                    Spacer()
+                    BreakCountdownChip(reminder: reminder)
+                }
+                .font(.system(size: 11, weight: .semibold))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: size.width, height: size.height)
     }
 }
 

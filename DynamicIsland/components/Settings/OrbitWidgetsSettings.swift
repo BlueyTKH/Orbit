@@ -1,5 +1,6 @@
 import SwiftUI
 import Defaults
+import WidgetKit
 
 struct OrbitWidgetsSettings: View {
     @ObservedObject private var nearby = NearbyBatteryManager.shared
@@ -7,16 +8,32 @@ struct OrbitWidgetsSettings: View {
     @ObservedObject private var hub = OrbitBatteryHub.shared
     @Default(.orbitTrustedDevicesEnabled) private var trustedDevices
     @Default(.orbitCombineDuplicateDevices) private var combineDuplicates
-    @State private var previewStyle = "Rings"
+    @State private var previewStyle: OrbitWidgetStyle = .rings
+    @State private var previewColours: OrbitWidgetColourMode = .devices
+    @State private var previewAccent: OrbitWidgetAccent = .blue
+    @State private var previewMonochrome = false
     var body: some View {
         Form {
             Section("Every battery, one place") {
                 Picker("Preview style", selection: $previewStyle) {
-                    ForEach(["Rings", "List", "Bars"], id: \.self) { Text($0).tag($0) }
+                    ForEach([OrbitWidgetStyle.rings, .list, .bars], id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }.pickerStyle(.segmented)
-                preview.padding(16).frame(maxWidth: .infinity, minHeight: 130)
-                    .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
-                Text("Small, medium, large and extra-large widgets. Each widget has its own style, colour and device selection.")
+                Picker("Preview colours", selection: $previewColours) {
+                    Text("Device colours").tag(OrbitWidgetColourMode.devices)
+                    Text("Muted device colours").tag(OrbitWidgetColourMode.muted)
+                    Text("Saved device colours").tag(OrbitWidgetColourMode.savedDevices)
+                    Text("Battery status").tag(OrbitWidgetColourMode.status)
+                    Text("Single accent").tag(OrbitWidgetColourMode.accent)
+                }
+                if previewColours == .accent {
+                    Picker("Preview accent", selection: $previewAccent) {
+                        ForEach([OrbitWidgetAccent.blue, .lavender, .mint, .peach, .pink, .teal, .green, .graphite], id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    }
+                }
+                Toggle("Preview monochrome", isOn: $previewMonochrome)
+                preview.frame(maxWidth: .infinity).padding(.vertical, 8)
+                Text("This uses the same layout and colours as the medium desktop widget. Preview choices do not change your desktop widgets; edit each widget to configure it.").font(.caption).foregroundStyle(.secondary)
+                Text("Small, medium, large and extra-large widgets. Each widget has its own style, colour and device selection. Edit Widget offers battery-status colours, device colours, a single accent, custom colours by device position, and monochrome. Choose Saved device colours to use the colours assigned below, even when Automatic ordering changes. Custom by position retains the existing slot colours.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Add an Orbit widget") {
@@ -25,6 +42,11 @@ struct OrbitWidgetsSettings: View {
                 Label("Right-click the widget → Edit Widget. Choose rings, list or bars, and select devices in your preferred order.", systemImage: "3.circle.fill")
                 Text("Leave Devices empty for Automatic: the lowest available battery appears first. Widget updates are scheduled by macOS; the menu bar refreshes more often.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Connection guide") {
+                Label("Bluetooth discovery does not guarantee a battery reading. Track only the devices you want below.", systemImage: "antenna.radiowaves.left.and.right")
+                Label("For iPhone or iPad, connect and trust by USB first. Wi-Fi reading also requires Finder Wi-Fi visibility.", systemImage: "cable.connector")
+                Label("Readings older than three minutes are marked unavailable. Widgets refresh when macOS permits.", systemImage: "clock")
             }
             Section("Nearby Bluetooth batteries") {
                 Toggle("Discover nearby battery devices", isOn: $nearbyEnabled)
@@ -56,12 +78,35 @@ struct OrbitWidgetsSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if hub.devices.isEmpty { Text("Waiting for a reported battery reading…").foregroundStyle(.secondary) }
                 ForEach(hub.devices) { device in
-                    HStack {
-                        Label(device.name, systemImage: device.symbol)
-                        Spacer()
-                        Text(device.usableLevel(at: Date()).map { "\($0)%" + (device.charging ? " · Charging" : "") }
-                            ?? (device.connected ? "Reading unavailable" : "Offline")).foregroundStyle(.secondary)
-                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label(device.name, systemImage: device.symbol)
+                            Spacer()
+                            Text(device.usableLevel(at: Date()).map { "\($0)%" + (device.charging ? " · Charging" : "") }
+                                ?? (device.connected ? "Reading unavailable" : "Offline")).foregroundStyle(.secondary)
+                            Text(device.observedAt, style: .relative).font(.caption).foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("Widget colour").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Picker(device.name + " colour", selection: Binding(
+                                get: { device.widgetAccent ?? "" },
+                                set: { hub.setWidgetAccent($0, for: device.id) }
+                            )) {
+                                Text("Automatic").tag("")
+                                ForEach(OrbitWidgetAccent.allCases, id: \.rawValue) { accent in
+                                    Text(accent.rawValue.capitalized).tag(accent.rawValue)
+                                }
+                            }
+                            .labelsHidden()
+                            .accessibilityLabel(device.name + " colour")
+                            .frame(width: 150)
+                        }
+                    }.padding(.vertical, 4)
+                }
+                Text("Choose Saved device colours in Edit Widget to use these assignments. Muted device colours offers softer accents on the neutral widget background.").font(.caption).foregroundStyle(.secondary)
+                Button("Reset device colours") {
+                    for device in hub.devices { hub.setWidgetAccent("", for: device.id) }
                 }
                 Button("Refresh readings") { hub.refresh() }
                 if let error = hub.storageError { Text(error).font(.caption).foregroundStyle(.orange) }
@@ -69,40 +114,16 @@ struct OrbitWidgetsSettings: View {
         }.navigationTitle("Batteries & Widgets").onAppear { hub.start(); hub.refresh() }
     }
     private var preview: some View {
-        let devices = Array(hub.devices.filter { $0.usableLevel(at: Date()) != nil }.sorted { ($0.level ?? 101) < ($1.level ?? 101) }.prefix(3))
-        return Group {
-            if devices.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "circle.hexagongrid").font(.largeTitle).foregroundStyle(.indigo)
-                    Text("Your connected batteries will appear here.").foregroundStyle(.secondary)
-                }
-            } else if previewStyle == "Rings" {
-                HStack(spacing: 28) {
-                    ForEach(devices) { device in
-                        VStack(spacing: 7) {
-                            ZStack {
-                                Circle().stroke(.primary.opacity(0.1), lineWidth: 5)
-                                Circle().trim(from: 0, to: Double(device.level ?? 0) / 100).stroke(tint(device), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                                Image(systemName: device.symbol).foregroundStyle(tint(device))
-                            }.frame(width: 46, height: 46)
-                            Text("\(device.level ?? 0)%").font(.system(.body, design: .rounded).weight(.semibold))
-                            Text(device.name).font(.caption2).lineLimit(1)
-                        }.frame(maxWidth: .infinity)
-                    }
-                }
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(devices) { device in
-                        VStack(spacing: 5) {
-                            HStack { Label(device.name, systemImage: device.symbol); Spacer(); Text("\(device.level ?? 0)%").monospacedDigit() }
-                            if previewStyle == "Bars" { ProgressView(value: Double(device.level ?? 0), total: 100).tint(tint(device)) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    private func tint(_ device: OrbitBatteryDevice) -> Color {
-        (device.level ?? 100) < 20 ? .red : (device.level ?? 100) <= 30 ? .orange : .green
+        let configuration = OrbitBatteryConfiguration()
+        configuration.style = previewStyle
+        configuration.colourMode = previewColours
+        configuration.accent = previewAccent
+        configuration.monochrome = previewMonochrome
+        let now = Date()
+        let entry = OrbitBatteryEntry(date: now, configuration: configuration,
+            snapshot: OrbitBatterySnapshot(writtenAt: now, devices: hub.devices))
+        return OrbitBatteryWidgetView(entry: entry, familyOverride: .systemMedium)
+            .padding(16).frame(width: 360, height: 190)
+            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
     }
 }

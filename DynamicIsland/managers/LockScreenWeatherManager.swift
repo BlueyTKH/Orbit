@@ -88,6 +88,16 @@ final class LockScreenWeatherManager: ObservableObject {
         LockScreenWeatherPanelManager.shared.hide()
     }
 
+    func weatherForBriefing() async -> LockScreenWeatherSnapshot? {
+        _ = await refresh()
+        // Use only successful provider data, not the error placeholder or an
+        // old reading left behind by a long network outage.
+        guard let lastFetchDate, Date().timeIntervalSince(lastFetchDate) < 3 * 3600,
+              let latestWeatherPayload, latestWeatherPayload.temperatureInfo?.current.isFinite == true
+        else { return nil }
+        return latestWeatherPayload
+    }
+
     @discardableResult
     func refresh(force: Bool = false) async -> LockScreenWeatherSnapshot? {
         NSLog("LockScreenWeatherManager: refresh requested (force=%@)", force ? "true" : "false")

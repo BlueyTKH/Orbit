@@ -28,6 +28,8 @@ import Defaults
 struct NotchClipboardView: View {
     @EnvironmentObject var vm: DynamicIslandViewModel
     @ObservedObject var clipboardManager = ClipboardManager.shared
+    @State private var page = 0
+    @State private var searchText = ""
     @State private var hoveredItemId: UUID?
     @State private var justCopiedId: UUID?
     @State private var suppressionToken = UUID()
@@ -41,23 +43,39 @@ struct NotchClipboardView: View {
     /// adaptive minimum would collapse to a single column). nil = adaptive by width.
     var fixedColumns: Int? = nil
 
-    private var columns: [GridItem] {
-        if let n = fixedColumns {
-            return Array(repeating: GridItem(.flexible(), spacing: 8), count: max(1, n))
+    private var columnCount: Int { max(1, fixedColumns ?? 2) }
+    private var pageSize: Int { columnCount * 2 }
+    private var filteredItems: [ClipboardItem] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty ? clipboardManager.clipboardHistory : clipboardManager.clipboardHistory.filter {
+            $0.preview.localizedCaseInsensitiveContains(query) || $0.type.displayName.localizedCaseInsensitiveContains(query)
         }
-        return [GridItem(.adaptive(minimum: minCardWidth, maximum: .infinity), spacing: 8)]
+    }
+    private var pageCount: Int { max(1, (filteredItems.count + pageSize - 1) / pageSize) }
+    private var currentPage: Int { min(page, pageCount - 1) }
+    private var visibleItems: [ClipboardItem] {
+        Array(filteredItems.dropFirst(currentPage * pageSize).prefix(pageSize))
+    }
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            TextField("Search clipboard", text: $searchText)
+                .textFieldStyle(.roundedBorder)
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            if filteredItems.isEmpty && !clipboardManager.clipboardHistory.isEmpty {
+                Text("No matching copies").foregroundStyle(.secondary).padding()
+            }
 
             if clipboardManager.clipboardHistory.isEmpty {
                 emptyState
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(clipboardManager.clipboardHistory) { item in
+                        ForEach(visibleItems) { item in
                             ClipboardGridCard(
                                 item: item,
                                 isHovered: hoveredItemId == item.id,
@@ -88,6 +106,7 @@ struct NotchClipboardView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onHover { updateSuppression(for: $0) }
+        .onChange(of: searchText) { _, _ in page = 0 }
         .onDisappear {
             updateSuppression(for: false)
             // Release the alert-driven suppression too: if the view is torn down while
@@ -116,6 +135,13 @@ struct NotchClipboardView: View {
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
             Spacer()
+            if pageCount > 1 {
+                Button { page = max(0, currentPage - 1) } label: { Image(systemName: "chevron.left") }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command]).disabled(currentPage == 0).help("Previous clipboard page")
+                Text("\(currentPage + 1) / \(pageCount)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Button { page = min(pageCount - 1, currentPage + 1) } label: { Image(systemName: "chevron.right") }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command]).disabled(currentPage == pageCount - 1).help("Next clipboard page")
+            }
             if !clipboardManager.clipboardHistory.isEmpty {
                 Button(action: { showClearHistoryAlert = true }) {
                     Image(systemName: "trash")
@@ -202,7 +228,7 @@ struct ClipboardGridCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color.white.opacity(isHovered ? 0.12 : 0.08))

@@ -50,9 +50,11 @@ struct CustomOSDView: View {
             .frame(width: 80, height: 60, alignment: .center) // Fixed container for icon
             
             // Progress/Value Indicator
-            progressView
-                .frame(width: 140)
-                .padding(.top, 4) // Lower the bar slightly
+            if type == .backlight, let control = IslandSystemControl(type: type, value: value) {
+                IslandControlValue(control: control).scaleEffect(1.3)
+            } else {
+                progressView.frame(width: 140).padding(.top, 4)
+            }
         }
         .frame(width: 200, height: 200)
         .background(
@@ -90,7 +92,7 @@ struct CustomOSDView: View {
             return "sun.max.fill"
             
         case .backlight:
-            return value >= 0.5 ? "light.max" : "light.min"
+            return value > 0 ? "light.max" : "light.min"
             
         default:
             return "questionmark"

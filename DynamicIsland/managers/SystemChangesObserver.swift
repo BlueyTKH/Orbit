@@ -342,9 +342,12 @@ final class SystemChangesObserver: MediaKeyInterceptorDelegate {
         }
     }
 
+    @MainActor
     private func sendKeyboardBacklightNotification(value: Float) {
         guard !SystemHUDPlacement.suppressesAppHUD(isLocked: LockScreenManager.isLockedSnapshot) else { return }
         SystemOSDManager.suppressNativeOSDNow()
+
+        guard !NotchBriefingManager.shared.suppressesBacklight else { return }
 
         // Send to Circular HUD if enabled
         if Defaults[.enableCircularHUD] && Defaults[.enableKeyboardBacklightHUD] {
@@ -387,7 +390,7 @@ final class SystemChangesObserver: MediaKeyInterceptorDelegate {
         if keyboardBacklightEnabled {
             keyboardBacklightController.onBacklightChange = { [weak self] value in
                 guard let self, self.keyboardBacklightEnabled else { return }
-                self.sendKeyboardBacklightNotification(value: value)
+                Task { @MainActor [weak self] in self?.sendKeyboardBacklightNotification(value: value) }
             }
         } else {
             keyboardBacklightController.onBacklightChange = nil

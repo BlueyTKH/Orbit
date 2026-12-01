@@ -1,17 +1,411 @@
 import XCTest
+import AppKit
 import SwiftUI
 import Combine
+import Defaults
 @testable import NotchFlow
 
 /// The screen these use is a 14" MacBook Pro: 1710pt wide, notch 185pt wide and
 /// centred, so the menu bar's left strip runs 0...762.5.
 final class MenuBarClearanceTests: XCTestCase {
-    func testTimerCountdownWidthUsesTextAndRetainsInnerClearance() {
-        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 31), 40)
-        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 40), 48)
-        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 80), 88)
-        for width: CGFloat in [0, 31, 40, 80, 120] {
-            XCTAssertGreaterThanOrEqual(TimerWingGeometry.countdownWidth(measured: width), width + 8)
+    @MainActor
+    func testRealMouseReconnectReservesCanvasBeforeContentAndLateBattery() async throws {
+        let previousSetting = UserDefaults.standard.object(forKey: "enableSystemHUD")
+        Defaults[.enableSystemHUD] = true
+        defer {
+            if let previousSetting { UserDefaults.standard.set(previousSetting, forKey: "enableSystemHUD") }
+            else { UserDefaults.standard.removeObject(forKey: "enableSystemHUD") }
+        }
+        let model = BatteryStatusViewModel.shared
+        let coordinator = DynamicIslandViewCoordinator.shared
+        let previousExpansion = coordinator.expandingView
+        defer { coordinator.expandingView = previousExpansion }
+        var reservedBeforePublication = false
+        let subscription = model.$activeAccessoryConnection.dropFirst().sink { event in
+            if event?.address == "test-reconnect" { reservedBeforePublication = model.accessoryCanvasActive }
+        }
+        defer { subscription.cancel() }
+        let mouse = AccessoryConnectionEvent(address: "test-reconnect", name: "Test mouse", symbol: "computermouse.fill", kind: .mouse, connected: true)
+        model.presentAccessoryConnection(mouse, style: .standard, duration: 1)
+        XCTAssertTrue(reservedBeforePublication)
+        XCTAssertTrue(model.accessoryCanvasActive)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(coordinator.expandingView.type, .battery)
+        XCTAssertTrue(coordinator.expandingView.show)
+        XCTAssertEqual(coordinator.expandingView.autoHideDuration, TimeInterval.infinity)
+        var resolved = mouse; resolved.main = 98
+        model.updateAccessoryConnectionBattery(resolved)
+        XCTAssertTrue(model.accessoryCanvasActive)
+        XCTAssertEqual(coordinator.expandingView.autoHideDuration, 1)
+        coordinator.expandingView.show = false
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(model.accessoryCanvasActive, "Keep canvas during the outgoing animation")
+        try await Task.sleep(for: .milliseconds(650))
+        XCTAssertFalse(model.accessoryCanvasActive)
+    }
+
+    @MainActor
+    func testReconnectCancelsOutgoingCanvasCleanup() async throws {
+        let previousSetting = UserDefaults.standard.object(forKey: "enableSystemHUD")
+        Defaults[.enableSystemHUD] = true
+        defer {
+            if let previousSetting { UserDefaults.standard.set(previousSetting, forKey: "enableSystemHUD") }
+            else { UserDefaults.standard.removeObject(forKey: "enableSystemHUD") }
+        }
+        let model = BatteryStatusViewModel.shared
+        let coordinator = DynamicIslandViewCoordinator.shared
+        let previousExpansion = coordinator.expandingView
+        defer { coordinator.expandingView = previousExpansion }
+        model.presentAccessoryConnection(.mousePreview, style: .standard, duration: 5)
+        try await Task.sleep(for: .milliseconds(100))
+        coordinator.expandingView.show = false
+        try await Task.sleep(for: .milliseconds(100))
+        model.presentAccessoryConnection(.mousePreview, style: .compact, duration: 5)
+        try await Task.sleep(for: .milliseconds(650))
+        XCTAssertTrue(model.accessoryCanvasActive, "The previous dismissal must not shrink a new reconnect")
+        coordinator.expandingView.show = false
+        try await Task.sleep(for: .milliseconds(750))
+        XCTAssertFalse(model.accessoryCanvasActive)
+    }
+
+    func testSnapRequiresEntryIntoRestingNotch() {
+        let notch = CGRect(x: 645.5, y: 924, width: 179, height: 32)
+        for point in [CGPoint(x: 735, y: 923), CGPoint(x: 640, y: 940), CGPoint(x: 830, y: 940), CGPoint(x: 500, y: 900)] {
+            XCTAssertFalse(WindowSnapManager.shouldShowDragCue(at: point, activationFrame: notch, presentedFrame: nil))
+        }
+        XCTAssertTrue(WindowSnapManager.shouldShowDragCue(at: CGPoint(x: 735, y: 925), activationFrame: notch, presentedFrame: nil))
+    }
+
+    func testSnapPillUsesItsOwnSmallBoundsOnOffsetDisplay() {
+        let pill = CGRect(x: -615.5, y: 1463, width: 96, height: 25)
+        XCTAssertTrue(WindowSnapManager.shouldShowDragCue(at: CGPoint(x: -567, y: 1470), activationFrame: pill, presentedFrame: nil))
+        for point in [CGPoint(x: -567, y: 1462), CGPoint(x: -620, y: 1470), CGPoint(x: -567, y: 1490)] {
+            XCTAssertFalse(WindowSnapManager.shouldShowDragCue(at: point, activationFrame: pill, presentedFrame: nil))
+        }
+    }
+
+    func testSnapChooserRemainsReachableOnlyAfterOpening() {
+        let notch = CGRect(x: 645.5, y: 924, width: 179, height: 32)
+        let panel = CGRect(x: 555, y: 834, width: 360, height: 122)
+        let tile = CGPoint(x: 580, y: 875)
+        XCTAssertFalse(WindowSnapManager.shouldShowDragCue(at: tile, activationFrame: notch, presentedFrame: nil))
+        XCTAssertTrue(WindowSnapManager.shouldShowDragCue(at: tile, activationFrame: notch, presentedFrame: panel))
+        XCTAssertEqual(WindowSnapManager.selection(at: tile, panelFrame: CGRect(x: 555, y: 834, width: 360, height: 90)), .left)
+        XCTAssertTrue(WindowSnapManager.shouldShowDragCue(at: CGPoint(x: 550, y: 875), activationFrame: notch, presentedFrame: panel))
+        XCTAssertFalse(WindowSnapManager.shouldShowDragCue(at: CGPoint(x: 530, y: 875), activationFrame: notch, presentedFrame: panel))
+        XCTAssertFalse(WindowSnapManager.shouldShowDragCue(at: CGPoint(x: 735, y: 810), activationFrame: notch, presentedFrame: panel))
+    }
+
+    @MainActor
+    func testCameraPreviewLayersHaveIndependentOwnership() {
+        let first = CameraPreviewLayerView.Coordinator()
+        let second = CameraPreviewLayerView.Coordinator()
+        XCTAssertFalse(first.layer === second.layer)
+    }
+
+    func testStatsDemandAcrossDisplaysIsOrderIndependent() {
+        let main = UUID(), sidecar = UUID()
+        for sidecarFirst in [true, false] {
+            var demand = StatsDisplayDemand()
+            if sidecarFirst { demand.update(sidecar, isOpen: true, isStats: true) }
+            demand.update(main, isOpen: false, isStats: true)
+            if !sidecarFirst { demand.update(sidecar, isOpen: true, isStats: true) }
+            XCTAssertTrue(demand.needsStats)
+            demand.update(main, isOpen: true, isStats: false)
+            XCTAssertTrue(demand.needsStats)
+            demand.remove(main)
+            XCTAssertTrue(demand.needsStats)
+            demand.update(main, isOpen: true, isStats: true)
+            demand.remove(sidecar)
+            XCTAssertTrue(demand.needsStats)
+            demand.update(main, isOpen: false, isStats: true)
+            XCTAssertFalse(demand.needsStats)
+            XCTAssertFalse(demand.anyOpen)
+        }
+    }
+
+    func testNotchClipStaysInsideFrameDuringBluetoothCardHandoff() {
+        for height in [1.0, 8, 16, 25, 32, 40, 60, 120, 200] {
+            for width in [16.0, 96, 179, 400, 640] {
+                for top in [0.0, 7, 19, 40] {
+                    for bottom in [0.0, 16, 32, 40, 80] {
+                        let rect = CGRect(x: 11, y: 13, width: width, height: height)
+                        let bounds = NotchShape(topCornerRadius: top, bottomCornerRadius: bottom).path(in: rect).boundingRect
+                        XCTAssertGreaterThanOrEqual(bounds.minX, rect.minX - 0.001)
+                        XCTAssertGreaterThanOrEqual(bounds.minY, rect.minY - 0.001)
+                        XCTAssertLessThanOrEqual(bounds.maxX, rect.maxX + 0.001)
+                        XCTAssertLessThanOrEqual(bounds.maxY, rect.maxY + 0.001)
+                    }
+                }
+            }
+        }
+    }
+
+    func testIslandMusicDetailsStayWithinMeasuredBudget() {
+        XCTAssertEqual(CompactIslandMetrics.musicWidth(measuredTitle: 0, visualizerWidth: 16), 148)
+        XCTAssertEqual(CompactIslandMetrics.musicWidth(measuredTitle: 1000, visualizerWidth: 48), 280)
+        for width in [16.0, 24, 48] {
+            let measured = CompactIslandMetrics.musicWidth(measuredTitle: 80, visualizerWidth: width)
+            XCTAssertGreaterThanOrEqual(measured, 80 + 14 + 24 + 24 + width)
+        }
+    }
+
+    func testCompactIslandDoesNotInheritCameraLaneAndKeepsTopAnchor() {
+        XCTAssertEqual(CompactIslandMetrics.idleSize, CGSize(width: 96, height: 25))
+        for menuBarHeight: CGFloat in [23, 24, 28, 33.5, 38] {
+            let size = CompactIslandMetrics.idleSize(menuBarHeight: menuBarHeight)
+            let top = CompactIslandMetrics.topInset(menuBarHeight: menuBarHeight, gap: 0)
+            XCTAssertEqual(top, menuBarHeight - size.height - top, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(top, 1)
+        }
+        for digits in [4, 5, 7, 9, 12] {
+            XCTAssertGreaterThanOrEqual(CompactIslandMetrics.timerWidth(characterCount: digits), CGFloat(digits) * 10 + 60)
+        }
+        XCTAssertEqual(CompactIslandMetrics.topInset(menuBarHeight: 24, gap: 0), 1)
+        XCTAssertEqual(CompactIslandMetrics.topInset(menuBarHeight: 24, gap: -4), 1)
+        XCTAssertEqual(CompactIslandMetrics.topInset(menuBarHeight: 0, gap: 0), 1)
+        XCTAssertEqual(CompactIslandMetrics.topInset(menuBarHeight: 24, gap: .nan), 1)
+        // Open/closed state is deliberately absent from vertical placement.
+    }
+
+    @MainActor
+    func testCalibratedCompactIslandRendersWithoutClipping() throws {
+        let height = CompactIslandMetrics.idleSize(menuBarHeight: 24).height
+        let cases = [
+            CompactIslandView(symbol: "timer", title: "", trailing: "59:59", tint: .green,
+                              ringProgress: 0.4, width: 134, height: height),
+            CompactIslandView(symbol: "record.circle", title: "", trailing: "123:45:00", tint: .red,
+                              width: 174, height: height),
+            CompactIslandView(symbol: "music.note", title: "Artist · A long title", width: 175, height: height),
+            CompactIslandView(symbol: "", title: "",
+                              systemControl: IslandSystemControl(type: .brightness, value: 1),
+                              width: 220, height: 34)
+        ]
+        for view in cases {
+            func render(radius: CGFloat) throws -> NSBitmapImageRep {
+                let renderer = ImageRenderer(content: view.background(.black)
+                    .clipShape(RoundedRectangle(cornerRadius: radius)))
+                renderer.scale = 2
+                let tiff = try XCTUnwrap(renderer.nsImage?.tiffRepresentation)
+                return try XCTUnwrap(NSBitmapImageRep(data: tiff))
+            }
+            let raw = try render(radius: 0)
+            let clipped = try render(radius: view.height / 2)
+            XCTAssertEqual(clipped.pixelsHigh, Int(view.height * 2))
+            XCTAssertEqual(clipped.pixelsWide, Int(view.width * 2))
+            var clippedForeground = 0
+            for y in 0..<raw.pixelsHigh {
+                for x in 0..<raw.pixelsWide {
+                    guard let color = raw.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                          color.alphaComponent > 0.9,
+                          max(color.redComponent, color.greenComponent, color.blueComponent) > 0.3 else { continue }
+                    if (clipped.colorAt(x: x, y: y)?.alphaComponent ?? 0) < 0.9 {
+                        clippedForeground += 1
+                    }
+                }
+            }
+            XCTAssertEqual(clippedForeground, 0)
+        }
+    }
+
+    func testSavedWidgetColourSurvivesSortingAndLegacySnapshotDecoding() throws {
+        let now = Date()
+        let a = OrbitBatteryDevice(id: "a", name: "Phone", symbol: "iphone", level: 80, charging: false,
+            connected: true, observedAt: now, detail: "", widgetAccent: "mint")
+        let b = OrbitBatteryDevice(id: "b", name: "Mac", symbol: "laptopcomputer", level: 20, charging: false,
+            connected: true, observedAt: now, detail: "", widgetAccent: "peach")
+        let snapshot = OrbitBatterySnapshot(writtenAt: now, devices: [a, b])
+        let sorted = snapshot.selected(ids: [], at: now)
+        XCTAssertEqual(sorted.map(\.id), ["b", "a"])
+        XCTAssertEqual(sorted.map(\.widgetAccent), ["peach", "mint"])
+        let data = try JSONEncoder().encode(a)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "widgetAccent")
+        let legacy = try JSONDecoder().decode(OrbitBatteryDevice.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(legacy.widgetAccent)
+        XCTAssertEqual(legacy.id, "a")
+    }
+
+    func testTimerRecoverySurvivesSleepPauseAndExpiry() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        var state = TimerRecoveryState(name: "Trial", duration: 120, pausedRemaining: 120,
+            paused: false, deadline: now.addingTimeInterval(120), presetID: nil)
+        XCTAssertTrue(state.isValid)
+        XCTAssertEqual(state.remaining(at: now.addingTimeInterval(50)), 70)
+        XCTAssertEqual(state.remaining(at: now.addingTimeInterval(3600)), 0)
+        state.paused = true; state.pausedRemaining = 42; state.deadline = nil
+        XCTAssertEqual(state.remaining(at: now.addingTimeInterval(3600)), 42)
+        let decoded = try JSONDecoder().decode(TimerRecoveryState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(decoded.remaining(at: now), 42)
+        state.duration = -1
+        XCTAssertFalse(state.isValid)
+    }
+
+    func testHoverDoesNotActivateBelowOrBesideVisibleSurface() {
+        let frame = ClosedSurfaceHoverGeometry.frame(screenFrame: CGRect(x: 0, y: 0, width: 1470, height: 956),
+            fallbackSize: CGSize(width: 203, height: 38), renderedSize: CGSize(width: 179, height: 32))
+        XCTAssertFalse(ClosedSurfaceHoverGeometry.contains(CGPoint(x: frame.midX, y: frame.minY - 1), in: frame))
+        XCTAssertFalse(ClosedSurfaceHoverGeometry.contains(CGPoint(x: frame.minX - 1, y: frame.midY), in: frame))
+        XCTAssertTrue(ClosedSurfaceHoverGeometry.contains(CGPoint(x: frame.midX, y: frame.midY), in: frame))
+    }
+
+    @MainActor
+    func testOrbitManualTimerLifecycleAfterClockRemoval() {
+        let manager = TimerManager.shared
+        XCTAssertFalse(manager.isTimerActive)
+        defer { manager.forceStopTimer() }
+        manager.startTimer(duration: 60, name: "Manual lifecycle test")
+        XCTAssertEqual(manager.activeSource, .manual)
+        XCTAssertTrue(manager.isTimerActive)
+        XCTAssertEqual(manager.remainingTime, 60)
+        XCTAssertTrue(manager.allowsManualInteraction)
+        let firstSession = manager.activeSessionID
+        manager.pauseTimer()
+        XCTAssertTrue(manager.isPaused)
+        XCTAssertEqual(manager.remainingTime, 60)
+        manager.resumeTimer()
+        XCTAssertFalse(manager.isPaused)
+        XCTAssertEqual(manager.activeSessionID, firstSession)
+        manager.startTimer(duration: 90, name: "Replacement lifecycle test")
+        XCTAssertNotEqual(manager.activeSessionID, firstSession)
+        XCTAssertEqual(manager.remainingTime, 90)
+        manager.stopTimer()
+        XCTAssertFalse(manager.isTimerActive)
+        XCTAssertEqual(manager.activeSource, .none)
+        XCTAssertEqual(manager.remainingTime, 0)
+    }
+
+    func testTimerCountdownWidthFitsRenderedTextWithoutDuplicateReserve() {
+        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 31), 31)
+        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 40), 40)
+        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 80), 80)
+        XCTAssertEqual(TimerWingGeometry.countdownWidth(measured: 31.25), 32)
+        for width: CGFloat in [0, 31, 31.25, 40, 80, 120] {
+            XCTAssertGreaterThanOrEqual(TimerWingGeometry.countdownWidth(measured: width), width)
+        }
+    }
+
+    @MainActor
+    func testNotchResizesKeepTheSameTopEdgeAcrossOffsetDisplays() {
+        let physical = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let sidecar = CGRect(x: -1135, y: 420, width: 1135, height: 789)
+        for (screen, bleed) in [(physical, CGFloat(4)), (sidecar, CGFloat(0))] {
+            let frames = [CGSize(width: 244, height: 36), CGSize(width: 640, height: 252),
+                          CGSize(width: 435, height: 138), CGSize(width: 220, height: 34)]
+                .map { DynamicIslandWindow.anchoredFrame(size: $0, screenFrame: screen, topBleed: bleed) }
+            for frame in frames {
+                XCTAssertEqual(frame.maxY, screen.maxY + bleed)
+                XCTAssertEqual(frame.midX, screen.midX, accuracy: 0.5)
+            }
+        }
+    }
+
+    func testBriefingCoexistsWithRecordingButYieldsToAccessoryPopup() {
+        XCTAssertTrue(BriefingSchedule.permitsExpansion(show: true, type: .recording))
+        XCTAssertFalse(BriefingSchedule.permitsExpansion(show: true, type: .battery))
+        XCTAssertTrue(BriefingSchedule.permitsExpansion(show: false, type: .battery))
+    }
+
+    func testBriefingHoverUsesCompactEntryAndRetainsExpandedBody() {
+        let sidecar = CGRect(x: -1180, y: 200, width: 1180, height: 800)
+        let compact = BriefingSchedule.hoverFrame(screen: sidecar,
+            surface: CGSize(width: 200, height: 30), inset: 2, expanded: false)
+        let expanded = BriefingSchedule.hoverFrame(screen: sidecar,
+            surface: CGSize(width: 360, height: 164), inset: 2, expanded: true)
+        let below = CGPoint(x: sidecar.midX, y: sidecar.maxY - 80)
+        XCTAssertFalse(compact.contains(below))
+        XCTAssertTrue(expanded.contains(below))
+        XCTAssertEqual(compact.maxY, sidecar.maxY - 2)
+        XCTAssertFalse(expanded.contains(CGPoint(x: sidecar.midX, y: sidecar.maxY + 1)))
+    }
+
+    func testWeatherRetryEndsOnceThereWasTimeToReadTheGlance() {
+        XCTAssertTrue(BriefingSchedule.canRetryWeather(shownFor: 2.99))
+        XCTAssertFalse(BriefingSchedule.canRetryWeather(shownFor: 3))
+        XCTAssertFalse(BriefingSchedule.canRetryWeather(shownFor: -1))
+    }
+
+    func testWeatherTemperatureRoundsWithoutDisplayingNegativeZero() {
+        XCTAssertEqual(NotchBriefing.temperature(-0.2), "0°")
+        XCTAssertEqual(NotchBriefing.temperature(-12), "-12°")
+        XCTAssertEqual(NotchBriefing.temperature(.nan), "—")
+    }
+
+    func testRecordingWidthGrowsOnlyForLongerReadouts() {
+        let short = RecordingTimeDisplay.text(elapsed: 3599)
+        let long = RecordingTimeDisplay.text(elapsed: 3600)
+        XCTAssertEqual(short, "59:59")
+        XCTAssertEqual(long, "1:00:00")
+        XCTAssertEqual(RecordingTimeDisplay.compactWingWidth(characterCount: short.count), 48)
+        XCTAssertEqual(RecordingTimeDisplay.compactWingWidth(characterCount: long.count), 56)
+    }
+
+    func testWeatherIntervalIsMeasuredFromTheLastShownReport() {
+        let shown = Date(timeIntervalSinceReferenceDate: 900_000)
+        XCTAssertTrue(BriefingSchedule.weatherIsDue(now: shown, lastShown: nil, minutes: 60))
+        XCTAssertFalse(BriefingSchedule.weatherIsDue(now: shown.addingTimeInterval(599), lastShown: shown, minutes: 10))
+        XCTAssertTrue(BriefingSchedule.weatherIsDue(now: shown.addingTimeInterval(600), lastShown: shown, minutes: 10))
+        XCTAssertFalse(BriefingSchedule.weatherIsDue(now: shown.addingTimeInterval(600), lastShown: shown, minutes: 60))
+        XCTAssertEqual(BriefingSchedule.glanceDuration, 10)
+    }
+
+    func testMorningSummaryRunsOncePerLocalDayAndCatchesUpBeforeNoon() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func time(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)))
+        }
+        let yesterday = try time(7, 9)
+        let before = try time(8, 7)
+        let morning = try time(8, 9)
+        let noon = try time(8, 12)
+        XCTAssertFalse(BriefingSchedule.morningIsDue(now: before, lastShown: yesterday, minutesAfterMidnight: 480, calendar: calendar))
+        XCTAssertTrue(BriefingSchedule.morningIsDue(now: morning, lastShown: yesterday, minutesAfterMidnight: 480, calendar: calendar))
+        XCTAssertFalse(BriefingSchedule.morningIsDue(now: morning, lastShown: morning, minutesAfterMidnight: 480, calendar: calendar))
+        XCTAssertFalse(BriefingSchedule.morningIsDue(now: noon, lastShown: nil, minutesAfterMidnight: 480, calendar: calendar))
+    }
+
+    func testKeyboardBacklightOnlyAnnouncesOnOffTransitions() {
+        XCTAssertFalse(KeyboardBacklightState.changed(from: nil, to: 0.5))
+        XCTAssertFalse(KeyboardBacklightState.changed(from: 0.05, to: 0.9))
+        XCTAssertTrue(KeyboardBacklightState.changed(from: 0, to: 0.02))
+        XCTAssertTrue(KeyboardBacklightState.changed(from: 0.02, to: 0))
+        let control = IslandSystemControl(type: .backlight, value: 0.02)
+        XCTAssertEqual(control?.readout, "On")
+        XCTAssertEqual(control?.showsMeter, false)
+    }
+
+    func testSystemControlReadoutsStayAccurateAtLimitsAndWhenMuted() throws {
+        let silent = try XCTUnwrap(IslandSystemControl(type: .volume, value: 0, headphones: true))
+        XCTAssertEqual(silent.symbol, "speaker.slash.fill")
+        XCTAssertEqual(silent.readout, "0%")
+        let headphones = try XCTUnwrap(IslandSystemControl(type: .volume, value: 0.55, headphones: true))
+        XCTAssertEqual(headphones.symbol, "headphones")
+        XCTAssertEqual(headphones.readout, "55%")
+        let bright = try XCTUnwrap(IslandSystemControl(type: .brightness, value: 1.1))
+        XCTAssertEqual(bright.readout, "100%")
+        let backlight = try XCTUnwrap(IslandSystemControl(type: .backlight, value: .nan))
+        XCTAssertEqual(backlight.value, 0)
+        XCTAssertEqual(backlight.readout, "Off")
+        let mic = try XCTUnwrap(IslandSystemControl(type: .mic, value: 0))
+        XCTAssertTrue(mic.isMicrophone)
+        XCTAssertEqual(mic.symbol, "mic.slash.fill")
+        XCTAssertEqual(mic.readout, "Muted")
+        XCTAssertEqual(IslandSystemControl(type: .mic, value: 1)?.readout, "Unmuted")
+        XCTAssertNil(IslandSystemControl(type: .bluetoothAudio, value: 0.55))
+    }
+
+    func testCalendarCountdownTakesPrecedenceOverBackgroundRecordingLayout() {
+        for reminderVisible in [false, true] {
+            let layout = makeRecordingHUDLayout(notchState: .closed,
+                screenRecordingDetectionEnabled: true, showRecordingIndicator: true,
+                hideOnClosed: false, isRecording: true, closedMusicPairingEligible: false,
+                recordingControlMode: .withStopButton, canStopFromHUD: true,
+                recordingHoverStyle: .default, expanded: true,
+                foregroundReminderActive: reminderVisible)
+            XCTAssertEqual(layout.showsDefaultExpansion, !reminderVisible)
+            XCTAssertEqual(layout.size(closedNotchSize: CGSize(width: 179, height: 32),
+                effectiveClosedNotchHeight: 32) == nil, reminderVisible)
         }
     }
 
@@ -744,7 +1138,7 @@ final class MenuBarClearanceTests: XCTestCase {
         let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let frame = ClosedSurfaceHoverGeometry.frame(screenFrame: screen, fallbackSize: CGSize(width: 203, height: 32),
                                                     renderedSize: CGSize(width: 179, height: 32))
-        XCTAssertEqual(frame.size, CGSize(width: 203, height: 38))
+        XCTAssertEqual(frame.size, CGSize(width: 179, height: 32))
         XCTAssertTrue(ClosedSurfaceHoverGeometry.contains(CGPoint(x: screen.midX, y: screen.maxY), in: frame))
         XCTAssertFalse(ClosedSurfaceHoverGeometry.contains(CGPoint(x: screen.midX - 120, y: screen.maxY - 16), in: frame))
     }
@@ -910,7 +1304,7 @@ final class MenuBarClearanceTests: XCTestCase {
 
             XCTAssertEqual(presentation.wingWidth * 2 + closedWidth, surfaceWidth)
             XCTAssertEqual(presentation.wingWidth, centerStart)
-            XCTAssertGreaterThanOrEqual(presentation.wingWidth, 66)
+            XCTAssertEqual(presentation.wingWidth, presentation == .compact ? 48 : 88)
         }
     }
 
@@ -931,7 +1325,7 @@ final class MenuBarClearanceTests: XCTestCase {
                 sneakPeekVisible: false,
                 competingExpansionVisible: false
             )?.width,
-            311
+            275
         )
         XCTAssertNil(recording.sizeWhenFrontmost(
             closedNotchSize: closedSize,

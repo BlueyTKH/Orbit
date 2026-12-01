@@ -357,6 +357,25 @@ class CalendarManager: ObservableObject {
         }
     }
 
+    func itemsForMorningBriefing(on date: Date) async -> [EventModel] {
+        guard hasCalendarAccess || hasReminderAccess,
+              let day = Calendar.current.dateInterval(of: .day, for: date) else { return [] }
+        let ids: [String]
+        switch Defaults[.calendarSelectionState] {
+        case .all: ids = []
+        case .selected(let selected):
+            guard !selected.isEmpty else { return [] }
+            ids = Array(selected)
+        }
+        let service = calendarService
+        let items = await eventFetchLimiter.run {
+            await service.events(from: day.start, to: day.end, calendars: ids)
+        }
+        // EventKit's event predicate treats an empty calendar list as all
+        // calendars. Keep this view scoped to the user's chosen IDs.
+        return items.filter { $0.start < day.end && (ids.isEmpty || ids.contains($0.calendar.id)) }
+    }
+
     private func updateEvents(force: Bool = false) async {
         let now = Date()
         if !force, let lastFetch = lastEventsFetchDate, now.timeIntervalSince(lastFetch) < reloadRefreshInterval {

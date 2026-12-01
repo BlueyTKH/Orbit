@@ -129,6 +129,9 @@ class BluetoothAudioManager: ObservableObject {
     
     // MARK: - Initialization
     private init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        #endif
         print("🎧 [BluetoothAudioManager] Initializing...")
         setupBluetoothObservers()
         setupAirPodsListeningModeObservers()

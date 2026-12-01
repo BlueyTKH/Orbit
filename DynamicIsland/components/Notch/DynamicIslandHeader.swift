@@ -454,8 +454,8 @@ private struct CompactNotchWeatherView: View {
                             .foregroundStyle(.white)
                         if !snapshot.description.isEmpty {
                             Text(snapshot.description.localizedCapitalized)
-                                .font(.system(size: compact ? 7.5 : 8.5, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.58))
+                                .font(.system(size: compact ? 8 : 9, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.7))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
                         }

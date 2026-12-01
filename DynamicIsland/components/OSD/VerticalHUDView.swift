@@ -66,6 +66,19 @@ struct VerticalHUDView: View {
     private let maxStretch: CGFloat = 30 // Reduced max stretch for tighter feel
     
     var body: some View {
+        if state.type == .backlight, let control = IslandSystemControl(type: state.type, value: state.value) {
+            HStack(spacing: 6) {
+                IslandControlGlyph(control: control)
+                IslandControlValue(control: control)
+            }
+            .padding(7)
+            .background(.black, in: Capsule())
+        } else {
+            meter
+        }
+    }
+
+    private var meter: some View {
         // Full Window Container
         ZStack {
             // The Actual HUD Pill

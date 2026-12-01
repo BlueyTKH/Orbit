@@ -284,11 +284,7 @@ struct NotchTimerView: View {
     }
 
     private func stopTimerAction() {
-        if timerManager.allowsManualInteraction {
-            timerManager.stopTimer()
-        } else {
-            timerManager.endExternalTimer(triggerSmoothClose: false)
-        }
+        timerManager.stopTimer()
     }
 
     private var customTimerComposer: some View {

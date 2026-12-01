@@ -115,7 +115,7 @@ final class AirPodsBatteryWarningManager: ObservableObject {
     }
     private var canPresent: Bool {
         guard monitoring, Defaults[.enableSystemHUD], !NSScreen.screens.isEmpty else { return false }
-        if let delegate = NSApp.delegate as? AppDelegate, delegate.vm.notchState != .closed { return false }
+        if AppDelegate.shared?.hasOpenNotchPanel == true { return false }
         if coordinator.sneakPeek.show && ![SneakContentType.music, .desktop].contains(coordinator.sneakPeek.type) { return false }
         if coordinator.expandingView.show {
             if coordinator.expandingView.type == .battery {

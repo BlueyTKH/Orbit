@@ -793,6 +793,7 @@ extension Defaults.Keys {
         "nonNotchHeightMode",
         default: WindowHeightMode.matchMenuBar
     )
+    static let islandVerticalGap = Key<Double>("islandVerticalGap", default: 0)
     static let nonNotchHeight = Key<CGFloat>("nonNotchHeight", default: 32)
     static let notchHeight = Key<CGFloat>("notchHeight", default: 32)
     static let openNotchWidth = Key<CGFloat>("openNotchWidth", default: 640)
@@ -876,6 +877,17 @@ extension Defaults.Keys {
     static let cachedMusicControlWindowPreference = Key<Bool?>("cachedMusicControlWindowPreference", default: nil)
     // Enable lock screen media widget (shows the standalone panel when screen is locked)
     static let enableLockScreenMediaWidget = Key<Bool>("enableLockScreenMediaWidget", default: true)
+    static let enableWeatherBriefing = Key<Bool>("enableWeatherBriefing", default: true)
+    static let briefingGlanceSeconds = Key<Int>("briefingGlanceSeconds", default: 10)
+    static let briefingExpandsOnHover = Key<Bool>("briefingExpandsOnHover", default: true)
+    static let briefingColour = Key<String>("briefingColour", default: "sky")
+    static let morningBriefingShowsReminders = Key<Bool>("morningBriefingShowsReminders", default: true)
+    static let morningBriefingShowsBattery = Key<Bool>("morningBriefingShowsBattery", default: true)
+    static let weatherBriefingInterval = Key<Int>("weatherBriefingInterval", default: 60)
+    static let lastWeatherBriefing = Key<Date?>("lastWeatherBriefing", default: nil)
+    static let enableMorningBriefing = Key<Bool>("enableMorningBriefing", default: true)
+    static let morningBriefingTime = Key<Int>("morningBriefingTime", default: 8 * 60)
+    static let lastMorningBriefing = Key<Date?>("lastMorningBriefing", default: nil)
     static let enableLockScreenWeatherWidget = Key<Bool>("enableLockScreenWeatherWidget", default: true)
     static let enableLockScreenFocusWidget = Key<Bool>("enableLockScreenFocusWidget", default: true)
     static let siriResponsivenessMode = Key<SiriResponsivenessMode>("siriResponsivenessMode", default: .automatic)
@@ -1102,6 +1114,7 @@ extension Defaults.Keys {
     static let showBatteryGraph = Key<Bool>("showBatteryGraph", default: true)
     static let breakReminderEnabled = Key<Bool>("breakReminderEnabled", default: false)
     static let breakWorkMinutes = Key<Int>("breakWorkMinutes", default: 20)
+    static let breakCompletionSound = Key<Bool>("breakCompletionSound", default: true)
     static let breakDurationSeconds = Key<Int>("breakDurationSeconds", default: 20)
     static let snapSplitRatio = Key<Double>("snapSplitRatio", default: 0.5)
     static let snapDragEnabled = Key<Bool>("snapDragEnabled", default: true)
@@ -1118,7 +1131,6 @@ extension Defaults.Keys {
     static let timerShowsLabel = Key<Bool>("timerShowsLabel", default: false)
     static let timerShowsProgress = Key<Bool>("timerShowsProgress", default: true)
     static let timerProgressStyle = Key<TimerProgressStyle>("timerProgressStyle", default: .bar)
-    static let mirrorSystemTimer = Key<Bool>("mirrorSystemTimer", default: true)
     static let timerInputStyle = Key<TimerInputStyle>("timerInputStyle", default: .manual)
     
     

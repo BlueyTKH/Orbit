@@ -19,6 +19,7 @@ jobs:
         run: |
           python3 -m unittest tests.test_privacy_configuration
           python3 -m unittest tests.test_timer_lifecycle
+          python3 -m unittest tests.test_orbit_polish
       - name: Show toolchain
         run: xcodebuild -version
       - name: Prepare Metal toolchain
@@ -28,3 +29,12 @@ jobs:
           xcodebuild -project Orbit.xcodeproj -scheme Orbit
           -configuration Release -destination 'generic/platform=macOS'
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Test layout, timer, widget and clipboard regressions
+        run: >-
+          xcodebuild -project Orbit.xcodeproj -scheme Orbit
+          -configuration Debug -destination 'platform=macOS'
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          -only-testing:DynamicIslandTests/BreakReminderSessionTests
+          -only-testing:DynamicIslandTests/MenuBarClearanceTests
+          -only-testing:DynamicIslandTests/BatteryMenuSnapshotTests
+          -only-testing:DynamicIslandTests/ClipboardHistoryPersistenceTests test

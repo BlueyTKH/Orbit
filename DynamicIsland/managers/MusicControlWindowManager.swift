@@ -35,29 +35,39 @@ struct MusicControlWindowMetrics: FlyoutWindowMetrics {
 final class MusicControlWindowManager {
     static let shared = MusicControlWindowManager()
 
-    private let presenter: FlyoutWindowPresenter<MusicControlOverlay, MusicControlWindowMetrics>
-
-    private init() {
-        presenter = FlyoutWindowPresenter(initialWindowSize: CGSize(width: 240, height: 68)) { metrics in
-            MusicControlOverlay(
-                notchHeight: metrics.notchHeight,
-                cornerRadius: metrics.cornerRadius
-            )
+    private typealias Presenter = FlyoutWindowPresenter<MusicControlOverlay, MusicControlWindowMetrics>
+    private var presenters: [ObjectIdentifier: Presenter] = [:]
+    private init() {}
+    private func key(_ vm: DynamicIslandViewModel) -> ObjectIdentifier { ObjectIdentifier(vm) }
+    private func presenter(for vm: DynamicIslandViewModel) -> Presenter {
+        let id = key(vm)
+        if let existing = presenters[id] { return existing }
+        let value = Presenter(initialWindowSize: CGSize(width: 240, height: 68)) { metrics in
+            MusicControlOverlay(notchHeight: metrics.notchHeight, cornerRadius: metrics.cornerRadius)
         }
+        presenters[id] = value
+        return value
     }
 
     @discardableResult
     func present(using viewModel: DynamicIslandViewModel, metrics: MusicControlWindowMetrics) -> Bool {
-        presenter.present(using: viewModel, metrics: metrics)
+        presenter(for: viewModel).present(using: viewModel, metrics: metrics)
     }
 
     @discardableResult
     func refresh(using viewModel: DynamicIslandViewModel, metrics: MusicControlWindowMetrics) -> Bool {
-        presenter.refresh(using: viewModel, metrics: metrics)
+        presenters[key(viewModel)]?.refresh(using: viewModel, metrics: metrics) ?? false
     }
 
-    func hide(animated: Bool = true, tearDown: Bool = true) {
-        presenter.hide(animated: animated, tearDown: tearDown)
+    func hide(using viewModel: DynamicIslandViewModel? = nil, animated: Bool = true, tearDown: Bool = true) {
+        if let viewModel {
+            let id = key(viewModel)
+            presenters[id]?.hide(animated: animated, tearDown: tearDown)
+            // Keep the presenter alive through its existing hide completion.
+        } else {
+            for presenter in presenters.values { presenter.hide(animated: animated, tearDown: tearDown) }
+            // Window resources are cleared by each presenter after the fade.
+        }
     }
 }
 

@@ -62,9 +62,8 @@ struct CameraPreviewView: View {
             .onTapGesture {
                 handleCameraTap()
             }
-            .onDisappear {
-                webcamManager.stopSession()
-            }
+            .onAppear { webcamManager.setPreviewVisible(true, id: ObjectIdentifier(vm)) }
+            .onDisappear { webcamManager.setPreviewVisible(false, id: ObjectIdentifier(vm)) }
         }
         .aspectRatio(1, contentMode: .fit)
     }
@@ -115,23 +114,33 @@ struct CameraPreviewView: View {
 struct CameraPreviewLayerView: NSViewRepresentable {
     let previewLayer: AVCaptureVideoPreviewLayer
 
+    final class Coordinator {
+        let layer = AVCaptureVideoPreviewLayer()
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: .zero)
-        previewLayer.frame = view.bounds
-        previewLayer.videoGravity = .resizeAspectFill
-        view.layer = previewLayer
+        let layer = context.coordinator.layer
+        layer.session = previewLayer.session
+        layer.frame = view.bounds
+        layer.videoGravity = .resizeAspectFill
         view.wantsLayer = true
+        view.layer = layer
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        previewLayer.frame = nsView.bounds
+        let layer = context.coordinator.layer
+        if layer.session !== previewLayer.session { layer.session = previewLayer.session }
+        layer.frame = nsView.bounds
         CATransaction.commit()
     }
 }
 
 #Preview {
     CameraPreviewView(webcamManager: WebcamManager.shared)
+        .environmentObject(DynamicIslandViewModel())
 }

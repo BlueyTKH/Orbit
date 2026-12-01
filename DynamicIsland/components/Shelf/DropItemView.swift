@@ -54,25 +54,24 @@ struct DropItemView: View {
             .frame(width: 64, height: 64)
             
             if hover {
-                Circle()
+                Button { tvm.delete(item.id) } label: { Circle()
                     .fill(.white)
                     .overlay(Image(systemName: "xmark").foregroundStyle(.black).font(.system(size: 7)).fontWeight(.semibold))
-                    .frame(width: spacing, height: spacing)
-                    .opacity(hover ? 1 : 0) // TODO: Use option key pressed to show delete
-                    .scaleEffect(coordinator.optionKeyPressed ? 1 : 0.5)
+                    .frame(width: 18, height: 18)
+                    .opacity(hover ? 1 : 0)
+                    
                     .transition(.blurReplace.combined(with: .scale))
                     .offset(x: spacing / 2, y: -spacing / 2)
-                    .onTapGesture { tvm.delete(item.id) }
+                }
+                    .buttonStyle(.plain)
+                    .help("Remove from tray")
+                    .accessibilityLabel("Remove \(item.fileName) from tray")
                     .shadow(color: .black, radius: 3)
             }
         }
         .onHover { hovering in
             withAnimation(.smooth) {
-                if hovering {
-                    hover.toggle()
-                } else {
-                    hover.toggle()
-                }
+                hover = hovering
             }
         }
     }

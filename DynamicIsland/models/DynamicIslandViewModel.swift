@@ -366,7 +366,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     }
     
     private func calculateDynamicNotchSize() -> CGSize {
-        let baseSize = openNotchSize
+        let baseSize = getOpenNotchSize(for: screen)
         // A break replaces the tab body and must not inherit its extra height.
         if BreakReminderManager.shared.phase != .idle { return baseSize }
         var adjustedSize = baseSize
@@ -394,6 +394,12 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
         )
     }
 
+    func recalibrateClosedNotchSize() {
+        let targetSize = getClosedNotchSize(screen: screen)
+        if closedNotchSize != targetSize { closedNotchSize = targetSize }
+        if notchState == .closed, notchSize != targetSize { notchSize = targetSize }
+    }
+
     func close() {
         let targetSize = getClosedNotchSize(screen: screen)
         notchSize = targetSize
@@ -401,6 +407,10 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
         notchState = .closed
         resetScrollGestureSuppression()
         resetAutoCloseSuppression()
+
+        // Tab selection is shared. Closing one display must not reset the
+        // tab that another still-open panel is currently using.
+        if AppDelegate.shared?.hasOpenNotchPanel == true { return }
 
         // Set the current view to shelf if it contains files and the user enables openShelfByDefault
         // Otherwise, if the user has not enabled openLastShelfByDefault, set the view to home

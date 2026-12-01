@@ -296,6 +296,15 @@ class WebcamManager: NSObject, ObservableObject {
         }
     }
     
+    private var visiblePreviewIDs = Set<ObjectIdentifier>()
+    func setPreviewVisible(_ visible: Bool, id: ObjectIdentifier) {
+        if visible { visiblePreviewIDs.insert(id) }
+        else {
+            let removed = visiblePreviewIDs.remove(id)
+            if removed != nil && visiblePreviewIDs.isEmpty { stopSession() }
+        }
+    }
+
     func startSession() {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }

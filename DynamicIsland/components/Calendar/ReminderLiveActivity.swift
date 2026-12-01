@@ -52,7 +52,7 @@ struct ReminderLiveActivity: View {
         HStack(spacing: 0) {
             Color.clear
                 .frame(width: leftWingWidth, height: notchContentHeight)
-                .background(alignment: .leading) {
+                .overlay(alignment: .leading) {
                     iconSection(for: reminder, now: now)
                         .padding(.leading, wingPadding / 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -64,7 +64,7 @@ struct ReminderLiveActivity: View {
 
             Color.clear
                 .frame(width: rightWingWidth(for: reminder, now: now), height: notchContentHeight)
-                .background(alignment: .trailing) {
+                .overlay(alignment: .trailing) {
                     rightSection(for: reminder, now: now)
                         .padding(.trailing, wingPadding / 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -110,8 +110,8 @@ struct ReminderLiveActivity: View {
                 .rotationEffect(.degrees(-90))
                 .animation(.smooth(duration: 0.25), value: progressValue)
         }
-        .frame(width: diameter, height: diameter)
-        .frame(height: notchContentHeight, alignment: .center)
+        .frame(width: max(0, diameter - ringStrokeWidth), height: max(0, diameter - ringStrokeWidth))
+        .frame(width: diameter, height: notchContentHeight, alignment: .center)
     }
 
     private func digitalSection(for reminder: ReminderLiveActivityManager.ReminderEntry, now: Date, accent: Color) -> some View {
@@ -196,7 +196,7 @@ struct ReminderLiveActivity: View {
     }
 
     private var ringDiameter: CGFloat {
-        max(min(notchContentHeight - 12, 22), 16)
+        min(notchContentHeight, max(min(notchContentHeight - 12, 22), 16))
     }
 
     private func measureTextWidth(_ text: String, font: ReminderFont) -> CGFloat {

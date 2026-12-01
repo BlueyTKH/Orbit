@@ -22,6 +22,19 @@ extension Notification.Name {
     static let keyboardBacklightDidChange = Notification.Name("NotchFlow.keyboardBacklightDidChange")
 }
 
+enum KeyboardBacklightState: Equatable {
+    case off, on
+
+    init(_ level: Float) {
+        self = level.isFinite && level > 0 ? .on : .off
+    }
+
+    static func changed(from previous: Float?, to level: Float) -> Bool {
+        guard let previous, level.isFinite else { return false }
+        return Self(previous) != Self(level)
+    }
+}
+
 final class SystemKeyboardBacklightController {
     static let shared = SystemKeyboardBacklightController()
 
@@ -102,8 +115,9 @@ final class SystemKeyboardBacklightController {
             lastReportedLevel = clamped
             return
         }
-        guard abs(clamped - (lastReportedLevel ?? previous ?? clamped)) >= minimumVisibleChange,
-              Date().timeIntervalSince(lastReportDate) >= minimumReportInterval else { return }
+        let toggled = KeyboardBacklightState.changed(from: lastReportedLevel, to: clamped)
+        guard toggled || (abs(clamped - (lastReportedLevel ?? previous ?? clamped)) >= minimumVisibleChange
+            && Date().timeIntervalSince(lastReportDate) >= minimumReportInterval) else { return }
         emitChange(level: clamped)
     }
 
@@ -111,10 +125,11 @@ final class SystemKeyboardBacklightController {
         guard isRunning else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isRunning else { return }
+            let toggled = KeyboardBacklightState.changed(from: self.lastReportedLevel, to: level)
             self.lastObservedLevel = level
             self.lastReportedLevel = level
             self.lastReportDate = Date()
-            self.onBacklightChange?(level)
+            if toggled { self.onBacklightChange?(level) }
             self.notificationCenter.post(name: .keyboardBacklightDidChange, object: nil, userInfo: ["value": level])
         }
     }

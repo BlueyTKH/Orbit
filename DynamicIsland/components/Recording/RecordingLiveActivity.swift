@@ -40,14 +40,14 @@ struct RecordingLiveActivity: View {
             } else {
                 HStack(spacing: 0) {
                     recordingBadge
-                        .frame(width: presentation.wingWidth, height: rowHeight)
+                        .frame(width: wingWidth, height: rowHeight)
 
                     Rectangle()
                         .fill(.black)
                         .frame(width: centerWidth, height: vm.effectiveClosedNotchHeight)
 
                     trailingStatus
-                        .frame(width: presentation.wingWidth, height: rowHeight)
+                        .frame(width: wingWidth, height: rowHeight)
                 }
                 .frame(width: hudWidth, height: vm.effectiveClosedNotchHeight)
             }
@@ -83,7 +83,13 @@ struct RecordingLiveActivity: View {
     }
 
     private var hudWidth: CGFloat {
-        vm.closedNotchSize.width + presentation.extraWidth
+        vm.closedNotchSize.width + 2 * wingWidth
+    }
+
+    private var wingWidth: CGFloat {
+        presentation == .compact
+            ? RecordingTimeDisplay.compactWingWidth(characterCount: recordingManager.formattedDuration.count)
+            : presentation.wingWidth
     }
 
     private var hudHeight: CGFloat {
@@ -137,7 +143,8 @@ struct RecordingLiveActivity: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .padding(.horizontal, presentation == .inline ? 4 : 6)
+        .padding(.leading, 4)
+        .padding(.trailing, presentation == .compact ? 9 : 4)
         .opacity(isVisible ? 1 : 0)
     }
 

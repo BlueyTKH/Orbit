@@ -3,7 +3,10 @@
 from pathlib import Path
 import hashlib, json, shutil, sys, zipfile, re
 root = Path(__file__).resolve().parents[1]
-destination = root / 'dist' / 'Orbit-3.0.0-source'
+version = (root / 'VERSION').read_text().strip()
+if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+    raise RuntimeError('VERSION must contain a three-part release number')
+destination = root / 'dist' / f'Orbit-{version}-source'
 if destination.exists():
     # Confined generated export only; never remove the working project or user files.
     assert destination.parent == root / 'dist'
@@ -41,7 +44,7 @@ for path in sorted(destination.rglob('*')):
     for kind, pattern in patterns.items():
         if re.search(pattern, data):findings.append({'file':str(path.relative_to(destination)), 'kind':kind})
     manifest.append({'path':str(path.relative_to(destination)), 'bytes':len(data), 'sha256':hashlib.sha256(data).hexdigest()})
-report = root / '.build/diagnostics/orbit-3.0.0'
+report = root / '.build/diagnostics' / f'orbit-{version}'
 report.mkdir(parents=True, exist_ok=True)
 (report / 'public-export-review.json').write_text(json.dumps({'files':len(manifest),'bytes':sum(x['bytes'] for x in manifest),'findings':findings}, indent=2))
 if findings:raise RuntimeError('Review possible credentials before publishing; see local report')

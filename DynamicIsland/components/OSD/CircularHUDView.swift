@@ -37,6 +37,19 @@ struct CircularHUDView: View {
     @Default(.useSmoothColorGradient) var useSmoothGradient
     
     var body: some View {
+        if type == .backlight, let control = IslandSystemControl(type: type, value: value) {
+            HStack(spacing: 6) {
+                IslandControlGlyph(control: control)
+                IslandControlValue(control: control)
+            }
+            .padding(7)
+            .background(.black, in: Capsule())
+        } else {
+            meter
+        }
+    }
+
+    private var meter: some View {
         ZStack {
             // Background circle (SOLO OPAQUE - No transparency)
             Circle()

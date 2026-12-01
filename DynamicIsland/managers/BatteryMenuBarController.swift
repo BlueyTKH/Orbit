@@ -12,6 +12,7 @@ final class BatteryMenuBarController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private var subscriptions = Set<AnyCancellable>()
     private var refreshTask: Task<Void, Never>?
+    private var powerTask: Task<Void, Never>?
     private let model = BatteryMenuModel()
     private var started = false
 
@@ -73,12 +74,21 @@ final class BatteryMenuBarController: NSObject, NSPopoverDelegate {
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.model.refresh()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+        powerTask?.cancel()
+        powerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.model.refreshPower()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
+
     func popoverDidClose(_ notification: Notification) {
         refreshTask?.cancel(); refreshTask = nil
+        powerTask?.cancel(); powerTask = nil
         model.end()
         // Release hidden SwiftUI subscriptions, charts and animation timelines.
         popover.contentViewController = nil
@@ -91,6 +101,8 @@ final class BatteryMenuModel: ObservableObject {
     private let worker = DispatchQueue(label: "com.kayhsen.NotchFlow.battery-menu", qos: .utility)
     private var visible = false
     private var reading = false
+    private let powerWorker = DispatchQueue(label: "com.kayhsen.NotchFlow.live-power", qos: .userInitiated)
+    private var readingPower = false
     private var generation = 0
     private let viewerToken = UUID()
     private var baseline: [Int32: (energy: UInt64, start: UInt64, date: Date)] = [:]
@@ -102,6 +114,23 @@ final class BatteryMenuModel: ObservableObject {
         visible = false; generation += 1; baseline.removeAll()
         BatteryHistoryManager.shared.setVisible(false, token: viewerToken)
     }
+    func refreshPower() {
+        guard visible, !readingPower else { return }
+        readingPower = true
+        let token = generation
+        powerWorker.async { [weak self] in
+            let power = BatteryMenuSnapshot.readLivePower()
+            Task { @MainActor in
+                guard let self else { return }
+                self.readingPower = false
+                guard self.visible, self.generation == token else { return }
+                var next = self.snapshot
+                next.updatePower(from: power)
+                if next != self.snapshot { self.snapshot = next }
+            }
+        }
+    }
+
     func refresh() {
         guard visible, !reading else { return }
         reading = true
@@ -109,7 +138,6 @@ final class BatteryMenuModel: ObservableObject {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
             .map { ($0.processIdentifier, $0.localizedName ?? "App") }
         worker.async { [weak self] in
-            let power = BatteryMenuSnapshot.read()
             var energy: [(Int32, String, UInt64, UInt64)] = []
             for (pid, name) in apps {
                 var usage = rusage_info_v6()
@@ -123,10 +151,12 @@ final class BatteryMenuModel: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }; self.reading = false
                 guard self.visible, self.generation == token else { return }
-                var value = power
+                // Start from the newest power sample. The slower app and
+                // history refresh must never roll the live gauges back.
+                var value = self.snapshot
                 let battery = BatteryStatusViewModel.shared
-                value.level = power.level
-                value.lowPower = battery.isInLowPowerMode
+                value.eta = nil
+                value.appEnergy.removeAll(keepingCapacity: true)
                 if battery.isCharging, battery.timeToFullCharge > 0 {
                     value.eta = MacBatteryManager.format(minutes: battery.timeToFullCharge) + " until full"
                 } else if !battery.isPluggedIn, battery.timeToEmpty > 0 {

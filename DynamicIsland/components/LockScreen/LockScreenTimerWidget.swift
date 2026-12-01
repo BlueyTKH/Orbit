@@ -269,21 +269,16 @@ struct LockScreenTimerWidget: View {
     }
 
     private func stopTimer() {
-        let allowsManualInteraction = timerManager.allowsManualInteraction
 
         LockScreenTimerWidgetPanelManager.shared.hide()
 
-        Task.detached(priority: .userInitiated) { [allowsManualInteraction] in
+        Task.detached(priority: .userInitiated) {
             try? await Task.sleep(nanoseconds: LockScreenTimerWidgetPanelManager.hideAnimationDurationNanoseconds)
 
             guard !Task.isCancelled else { return }
 
             await MainActor.run {
-                if allowsManualInteraction {
-                    TimerManager.shared.stopTimer()
-                } else {
-                    TimerManager.shared.endExternalTimer(triggerSmoothClose: false)
-                }
+                TimerManager.shared.stopTimer()
             }
         }
     }

@@ -315,6 +315,8 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .media, title: "Enable album art parallax effect", keywords: ["parallax", "parallax effect", "album art"], highlightID: SettingsTab.media.highlightID(for: "Enable album art parallax effect")),
 
         // Calendar
+        SettingsSearchEntry(tab: .calendar, title: "Weather report", keywords: ["briefing", "weather", "interval"], highlightID: nil),
+        SettingsSearchEntry(tab: .calendar, title: "Daily summary", keywords: ["briefing", "morning", "agenda"], highlightID: nil),
         SettingsSearchEntry(tab: .calendar, title: "Show calendar", keywords: ["calendar", "events"], highlightID: SettingsTab.calendar.highlightID(for: "Show calendar")),
         SettingsSearchEntry(tab: .calendar, title: "Enable reminder live activity", keywords: ["reminder", "live activity"], highlightID: SettingsTab.calendar.highlightID(for: "Enable reminder live activity")),
         SettingsSearchEntry(tab: .calendar, title: "Countdown style", keywords: ["reminder countdown"], highlightID: SettingsTab.calendar.highlightID(for: "Countdown style")),
@@ -399,7 +401,6 @@ private enum SettingsSearchIndex {
 
         // Timer
         SettingsSearchEntry(tab: .timer, title: "Enable timer feature", keywords: ["timer", "enable"], highlightID: SettingsTab.timer.highlightID(for: "Enable timer feature")),
-        SettingsSearchEntry(tab: .timer, title: "Mirror macOS Clock timers", keywords: ["system timer", "clock app"], highlightID: SettingsTab.timer.highlightID(for: "Mirror macOS Clock timers")),
         SettingsSearchEntry(tab: .timer, title: "Show lock screen timer widget", keywords: ["lock screen", "timer widget"], highlightID: SettingsTab.timer.highlightID(for: "Show lock screen timer widget")),
         SettingsSearchEntry(tab: .timer, title: "Timer surface", keywords: ["timer glass", "classic", "blur"], highlightID: SettingsTab.timer.highlightID(for: "Timer surface")),
         SettingsSearchEntry(tab: .timer, title: "Timer glass material", keywords: ["frosted", "liquid", "timer material"], highlightID: SettingsTab.timer.highlightID(for: "Timer glass material")),
@@ -614,7 +615,7 @@ struct SettingsView: View {
                             }
                         } header: {
                             if let title = section.group.title {
-                                Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(ink.opacity(0.55))
+                                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(ink.opacity(0.65))
                             }
                         }
                     }
@@ -657,6 +658,9 @@ struct SettingsView: View {
         .task {
             // Settings may stay open while permission is granted in another
             // application. Re-read actual OS status throughout that time.
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+            #endif
             while !Task.isCancelled {
                 AccessibilityPermissionStore.shared.refreshStatus()
                 FullDiskAccessPermissionStore.shared.refreshStatus()
@@ -1072,6 +1076,7 @@ struct GeneralSettings: View {
     @Default(.reverseSwipeGestures) var reverseSwipeGestures
     @Default(.reverseScrollGestures) var reverseScrollGestures
     @Default(.externalDisplayStyle) var externalDisplayStyle
+    @Default(.islandVerticalGap) var islandVerticalGap
     @Default(.hideNonNotchUntilHover) var hideNonNotchUntilHover
     @Default(.enableCaffeinate) var enableCaffeinate
     @Default(.caffeinateDefaultDuration) var caffeinateDefaultDuration
@@ -1345,6 +1350,16 @@ struct GeneralSettings: View {
                 NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
             }
             .settingsHighlight(id: highlightID("External display style"))
+            if externalDisplayStyle == .dynamicIsland {
+                Slider(value: $islandVerticalGap, in: -4...40, step: 1) {
+                    Text("Island vertical offset: \(Int(islandVerticalGap)) pt")
+                }
+                .onChange(of: islandVerticalGap) {
+                    NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
+                }
+                Button("Reset island position") { islandVerticalGap = 0 }
+                Text("Centred inside the menu bar with a small gap above and below. Nudge the island vertically without changing the built-in notch.").font(.caption).foregroundStyle(.secondary)
+            }
             Text(externalDisplayStyle.description)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -3499,6 +3514,7 @@ struct CalendarSettings: View {
 
     var body: some View {
         Form {
+            NotchBriefingSettings()
             if !calendarManager.hasCalendarAccess || !calendarManager.hasReminderAccess {
                 Text("Calendar or Reminder access is denied. Please enable it in System Settings.")
                     .foregroundColor(.red)
@@ -4450,6 +4466,7 @@ struct Appearance: View {
     @Default(.lockScreenTimerGlassCustomizationMode) private var lockScreenTimerGlassCustomizationMode
     @Default(.lockScreenTimerWidgetUsesBlur) private var timerGlassModeIsGlass
     @Default(.externalDisplayStyle) private var externalDisplayStyle
+    @Default(.islandVerticalGap) private var islandVerticalGap
     @State private var selectedListVisualizer: CustomVisualizer? = nil
 
     @State private var isIconImporterPresented = false
@@ -4526,7 +4543,17 @@ struct Appearance: View {
                         NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
                     }
                     .settingsHighlight(id: highlightID("Main screen style"))
-                    Text(externalDisplayStyle.description)
+                    if externalDisplayStyle == .dynamicIsland {
+                Slider(value: $islandVerticalGap, in: -4...40, step: 1) {
+                    Text("Island vertical offset: \(Int(islandVerticalGap)) pt")
+                }
+                .onChange(of: islandVerticalGap) {
+                    NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
+                }
+                Button("Reset island position") { islandVerticalGap = 0 }
+                Text("Centred inside the menu bar with a small gap above and below. Nudge the island vertically without changing the built-in notch.").font(.caption).foregroundStyle(.secondary)
+            }
+            Text(externalDisplayStyle.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -4560,7 +4587,7 @@ struct Appearance: View {
 
             Section {
                 Toggle(
-                    "Use music visualizer spectrogram",
+                    "Use music visualizer spectrogram (unavailable)",
                     isOn: $useMusicVisualizer.animation()
                 )
                 .disabled(true)
@@ -6880,7 +6907,6 @@ struct TimerSettings: View {
     @Default(.timerShowsProgress) private var showsProgress
     @Default(.timerProgressStyle) private var progressStyle
     @Default(.showTimerPresetsInNotchTab) private var showTimerPresetsInNotchTab
-    @Default(.mirrorSystemTimer) private var mirrorSystemTimer
     @Default(.timerDisplayMode) private var timerDisplayMode
     @Default(.timerInputStyle) private var timerInputStyle
     @Default(.enableLockScreenTimerWidget) private var enableLockScreenTimerWidget
@@ -6943,12 +6969,6 @@ struct TimerSettings: View {
             if enableTimerFeature {
                 Toggle("Enable timer live activity", isOn: $coordinator.timerLiveActivityEnabled)
                     .animation(.easeInOut, value: coordinator.timerLiveActivityEnabled)
-                Defaults.Toggle(key: .mirrorSystemTimer) {
-                    Text("Mirror macOS Clock timers")
-                }
-                .help("Shows Clock timers in the notch. Accessibility permission enables status-item polling and timer controls.")
-                .settingsHighlight(id: highlightID("Mirror macOS Clock timers"))
-
                 SettingsSegmentedPicker(
                     "Timer controls appear as",
                     selection: $timerDisplayMode,
@@ -6960,7 +6980,7 @@ struct TimerSettings: View {
         } header: {
             Text("Timer Feature")
         } footer: {
-            Text("Control timer availability, live activity behaviour, and whether the app mirrors timers started from the macOS Clock app.")
+            Text("Control Orbit timers, live activities, and how timer controls appear.")
         }
     }
 

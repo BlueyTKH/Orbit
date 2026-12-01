@@ -1,8 +1,8 @@
 import Foundation
 import CryptoKit
 
-/// Optional, conservative consolidation of personally named phones/tablets.
-/// Generic names and accessory components are deliberately kept separate.
+/// Consolidates phone/tablet readers and unambiguous cross-source peripherals.
+/// Generic names, same-source devices and accessory components stay separate.
 enum OrbitDeviceReconciler {
     static func phoneKey(name: String, symbol: String? = nil) -> String? {
         let normalized = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
@@ -15,8 +15,20 @@ enum OrbitDeviceReconciler {
         return family.map { $0 + ":" + normalized }
     }
     static func reconcile(_ records: [OrbitBatteryDevice], combine: Bool, at date: Date) -> [OrbitBatteryDevice] {
+        // A named peripheral can arrive from classic Bluetooth and the Battery
+        // Service. Merge only an unambiguous one-to-one pair across those paths.
+        let peripherals = Dictionary(grouping: records.filter { peripheralKey($0) != nil }) { peripheralKey($0)! }
+        var peripheralIDs: [String: String] = [:]
+        for members in peripherals.values {
+            let bluetooth = Set(members.filter { $0.id.hasPrefix("bluetooth:") }.map(\.id))
+            let nearby = Set(members.filter { $0.id.hasPrefix("nearby:") }.map(\.id))
+            if bluetooth.count == 1, nearby.count == 1, let canonical = bluetooth.first {
+                for member in members { peripheralIDs[member.id] = canonical }
+            }
+        }
         let groups = Dictionary(grouping: records) { record in
-            combine ? phoneKey(name: record.name, symbol: record.symbol).map { "phone:" + $0 } ?? "id:" + record.id : "id:" + record.id
+            if let canonical = peripheralIDs[record.id] { return "id:" + canonical }
+            return combine ? phoneKey(name: record.name, symbol: record.symbol).map { "phone:" + $0 } ?? "id:" + record.id : "id:" + record.id
         }
         return groups.map { key, members in
             var best = members.sorted { lhs, rhs in
@@ -31,10 +43,39 @@ enum OrbitDeviceReconciler {
             }.first!
             if key.hasPrefix("phone:") {
                 best.id = "phone:" + SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
-                best.aliases = Array(Set(members.flatMap { [$0.id] + ($0.aliases ?? []) }).subtracting([best.id])).sorted()
+            } else if let canonical = peripheralIDs[best.id] {
+                best.id = canonical
+                if let identity = members.first(where: { $0.id == canonical }) {
+                    best.name = identity.name; best.symbol = identity.symbol
+                }
             }
+            best.aliases = Array(Set(members.flatMap { [$0.id] + ($0.aliases ?? []) }).subtracting([best.id])).sorted()
+            if best.widgetAccent == nil { best.widgetAccent = members.sorted { $0.id < $1.id }.compactMap(\.widgetAccent).first }
             return best
         }.sorted { $0.id < $1.id }
+    }
+    private static func peripheralKey(_ record: OrbitBatteryDevice) -> String? {
+        guard record.id.hasPrefix("bluetooth:") || record.id.hasPrefix("nearby:") else { return nil }
+        let name = record.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !["mouse", "bluetooth mouse", "keyboard", "bluetooth keyboard", "trackpad", "bluetooth device"].contains(name) else { return nil }
+        let family = name.contains("trackpad") ? "trackpad" : name.contains("keyboard") ? "keyboard" : name.contains("mouse") ? "mouse" : nil
+        guard let family, ["wave.3.right", "computermouse.fill", "keyboard", "magictrackpad"].contains(record.symbol) else { return nil }
+        return family + ":" + name
+    }
+    static func retainingIdentity(of record: OrbitBatteryDevice, known: [OrbitBatteryDevice]) -> OrbitBatteryDevice {
+        let exact = known.first { $0.id == record.id }
+        let matches = known.filter { ($0.aliases ?? []).contains(record.id) }
+        guard let previous = exact ?? (matches.count == 1 ? matches.first : nil) else { return record }
+        guard exact != nil || previous.id.hasPrefix("bluetooth:") else { return record }
+        var result = record
+        result.id = previous.id
+        result.aliases = Array(Set([record.id] + (record.aliases ?? []) + (previous.aliases ?? []))
+            .subtracting([result.id])).sorted().prefix(256).map { $0 }
+        if record.id.hasPrefix("nearby:"), previous.id.hasPrefix("bluetooth:") {
+            result.name = previous.name; result.symbol = previous.symbol
+        }
+        return result
     }
     static func discoveryCandidates(_ records: [NearbyBatteryCandidate], lastSeen: [String: Date], tracked: Set<String>, combine: Bool, at date: Date) -> [NearbyBatteryCandidate] {
         let fresh = records.filter { date.timeIntervalSince(lastSeen[$0.id] ?? .distantPast) <= 90 }
@@ -59,5 +100,5 @@ enum OrbitDeviceReconciler {
             BatteryMenuDevice(id: $0.id, name: $0.name, symbol: $0.symbol, detail: $0.detail, level: $0.level)
         }
     }
-    private static func rank(_ id: String) -> Int { id.hasPrefix("phone:") ? 4 : id.hasPrefix("mobile:") ? 3 : id.hasPrefix("nearby:") ? 2 : 1 }
+    private static func rank(_ id: String) -> Int { id.hasPrefix("phone:") ? 4 : (id.hasPrefix("mobile:") || id.hasPrefix("bluetooth:")) ? 3 : id.hasPrefix("nearby:") ? 2 : 1 }
 }

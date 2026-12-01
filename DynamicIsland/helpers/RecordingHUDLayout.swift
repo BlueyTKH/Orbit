@@ -17,6 +17,21 @@
  */
 
 import CoreGraphics
+import Foundation
+
+enum RecordingTimeDisplay {
+    static func text(elapsed: TimeInterval) -> String {
+        let seconds = elapsed.isFinite ? Int(min(Double(Int32.max), max(0, elapsed))) : 0
+        if seconds >= 3600 {
+            return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        }
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    static func compactWingWidth(characterCount: Int) -> CGFloat {
+        48 + CGFloat(max(0, min(characterCount, 12) - 5)) * 4
+    }
+}
 
 enum RecordingHUDPresentation: String, CaseIterable {
     case compact
@@ -26,7 +41,7 @@ enum RecordingHUDPresentation: String, CaseIterable {
     var extraWidth: CGFloat {
         switch self {
         case .compact:
-            return 132
+            return 96
         case .inline:
             return 176
         case .expanded:
@@ -51,6 +66,7 @@ struct RecordingHUDLayout {
     let hoverStyle: RecordingHoverStyle
     let expanded: Bool
     let suppressHoverExpansion: Bool
+    var durationCharacters: Int = 4
 
     var presentation: RecordingHUDPresentation {
         guard isVisible else { return .compact }
@@ -74,7 +90,11 @@ struct RecordingHUDLayout {
     }
 
     var extraWidth: CGFloat {
-        isVisible ? presentation.extraWidth : 0
+        guard isVisible else { return 0 }
+        if presentation == .compact {
+            return RecordingTimeDisplay.compactWingWidth(characterCount: durationCharacters) * 2
+        }
+        return presentation.extraWidth
     }
 
     var extraHeight: CGFloat {
@@ -118,7 +138,9 @@ func makeRecordingHUDLayout(
     recordingHoverStyle: RecordingHoverStyle,
     suppressHoverExpansion: Bool = false,
     expanded: Bool,
-    foregroundTimerActive: Bool = false
+    foregroundTimerActive: Bool = false,
+    foregroundReminderActive: Bool = false,
+    durationCharacters: Int = 4
 ) -> RecordingHUDLayout {
     let isVisible = notchState == .closed
         && screenRecordingDetectionEnabled
@@ -127,6 +149,7 @@ func makeRecordingHUDLayout(
         && isRecording
         && !closedMusicPairingEligible
         && !foregroundTimerActive
+        && !foregroundReminderActive
 
     let stopControlsEnabled = recordingControlMode == .withStopButton
         && canStopFromHUD
@@ -136,7 +159,8 @@ func makeRecordingHUDLayout(
         stopControlsEnabled: stopControlsEnabled,
         hoverStyle: recordingHoverStyle,
         expanded: expanded,
-        suppressHoverExpansion: suppressHoverExpansion
+        suppressHoverExpansion: suppressHoverExpansion,
+        durationCharacters: durationCharacters
     )
 }
 

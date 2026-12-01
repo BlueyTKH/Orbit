@@ -201,10 +201,6 @@ private struct ActiveTimerSection: View {
     }
     
     private func stopTimer() {
-        guard timerManager.allowsManualInteraction else {
-            timerManager.endExternalTimer(triggerSmoothClose: false)
-            return
-        }
         withAnimation(.smooth) {
             timerManager.stopTimer()
         }

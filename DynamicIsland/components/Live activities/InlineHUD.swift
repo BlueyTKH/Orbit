@@ -96,6 +96,8 @@ struct InlineHUD: View {
         let isListeningModeEvent = type == .bluetoothAudio && listeningMode != nil
         let hasBatteryLevel = value >= 0 && !isListeningModeEvent
         let capsLockAccentColor = capsLockTintMode.color
+        let control = IslandSystemControl(type: type, value: value, icon: icon,
+            headphones: bluetoothManager.isBluetoothAudioConnected)
 
         // Widths stay constant whether hovered or not so HUD text/icons do
         // not slide toward the notch edges when the user moves over it.
@@ -225,36 +227,10 @@ struct InlineHUD: View {
         return HStack(spacing: isBluetoothHUD ? 0 : 8) {
             HStack(spacing: 5) {
                 Group {
-                    switch (type) {
-                        case .volume:
-                            if icon.isEmpty {
-                                // Show headphone icon if Bluetooth audio is connected, otherwise speaker
-                                let baseIcon = bluetoothManager.isBluetoothAudioConnected ? "headphones" : SpeakerSymbol(value)
-                                Image(systemName: baseIcon)
-                                    .contentTransition(.interpolate)
-                                    .symbolVariant(value > 0 ? .none : .slash)
-                                    .frame(width: 20, height: 15, alignment: .leading)
-                            } else {
-                                Image(systemName: icon)
-                                    .contentTransition(.interpolate)
-                                    .opacity(value.isZero ? 0.6 : 1)
-                                    .scaleEffect(value.isZero ? 0.85 : 1)
-                                    .frame(width: 20, height: 15, alignment: .leading)
-                            }
-                        case .brightness:
-                            Image(systemName: !icon.isEmpty ? icon : BrightnessSymbol(value))
-                                .contentTransition(.interpolate)
-                                .frame(width: 20, height: 15, alignment: .center)
-                        case .backlight:
-                            Image(systemName: BacklightSymbol(value))
-                                .contentTransition(.interpolate)
-                                .frame(width: 20, height: 15, alignment: .center)
-                        case .mic:
-                            Image(systemName: "mic")
-                                .symbolRenderingMode(.hierarchical)
-                                .symbolVariant(value > 0 ? .none : .slash)
-                                .contentTransition(.interpolate)
-                                .frame(width: 20, height: 15, alignment: .center)
+                    if let control {
+                        IslandControlGlyph(control: control)
+                    } else {
+                        switch type {
                         case .timer:
                             Image(systemName: "timer")
                                 .symbolRenderingMode(.hierarchical)
@@ -282,13 +258,19 @@ struct InlineHUD: View {
                                 .foregroundStyle(capsLockAccentColor)
                         default:
                             EmptyView()
+                        }
                     }
                 }
                 .foregroundStyle(.white)
                 .symbolVariant(.fill)
                 
                 // Use marquee text for device names to handle long names
-                if type == .bluetoothAudio {
+                if let control {
+                    Text(control.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                } else if type == .bluetoothAudio {
                     if isListeningModeEvent {
                         EmptyView()
                     } else if showBluetoothDeviceNameMarquee {
@@ -319,15 +301,17 @@ struct InlineHUD: View {
                 .frame(width: centerWidth)
             
             HStack {
-                if (type == .mic) {
-                    Text(value.isZero ? "muted" : "unmuted")
-                        .foregroundStyle(.gray)
-                        .lineLimit(1)
-                        .allowsTightening(true)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .contentTransition(.interpolate)
-                } else if (type == .timer) {
+                if let control {
+                    HStack(spacing: 4) {
+                        if !control.showsMeter {
+                            Spacer(minLength: 0)
+                        } else {
+                            DraggableProgressBar(value: $value, colorMode: control.colorMode, controlTint: control.tint)
+                        }
+                        IslandControlValue(control: control)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                } else if type == .timer {
                     Text(TimerManager.shared.formattedRemainingTime())
                         .foregroundStyle(TimerManager.shared.timerColor)
                         .lineLimit(1)
@@ -407,22 +391,6 @@ struct InlineHUD: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                } else {
-                    // Volume and brightness displays
-                    Group {
-                        HStack(spacing: 6) {
-                            DraggableProgressBar(
-                                value: $value,
-                                colorMode: type == .volume ? .volume : nil
-                            )
-                            // System control HUDs always show their numeric
-                            // level, including volume at zero. This preserves
-                            // Atoll's layout while removing the inconsistent
-                            // preference-dependent label.
-                            PercentageLabel(value: value, isVisible: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
             .padding(.trailing, trailingWidth > 0 ? 4 : 0)
@@ -475,39 +443,6 @@ struct InlineHUD: View {
         }
     }
 
-    func SpeakerSymbol(_ value: CGFloat) -> String {
-        switch(value) {
-            case 0:
-                return "speaker"
-            case 0...0.3:
-                return "speaker.wave.1"
-            case 0.3...0.8:
-                return "speaker.wave.2"
-            case 0.8...1:
-                return "speaker.wave.3"
-            default:
-                return "speaker.wave.2"
-        }
-    }
-    
-    func BrightnessSymbol(_ value: CGFloat) -> String {
-        switch(value) {
-            case 0...0.6:
-                return "sun.min"
-            case 0.6...1:
-                return "sun.max"
-            default:
-                return "sun.min"
-        }
-    }
-
-    func BacklightSymbol(_ value: CGFloat) -> String {
-        if value >= 0.5 {
-            return "light.max"
-        }
-        return "light.min"
-    }
-    
     func Type2Name(_ type: SneakContentType) -> String {
         switch(type) {
             case .volume:

@@ -4,6 +4,107 @@ import SwiftUI
 @testable import NotchFlow
 
 final class BatteryMenuSnapshotTests: XCTestCase {
+    func testHardwarePowerUsesSignedBatteryDataAndRetainsRegistryFallback() {
+        let batteryBytes: [UInt8] = [0x60, 0xe0, 0xff, 0xff]
+        let batteryMilliwatts = SMC.decodePowerReading(type: "si32", bytes: batteryBytes)
+        XCTAssertEqual(batteryMilliwatts, -8_096)
+        XCTAssertEqual(SMC.decodePowerReading(type: "sp96", bytes: [0x02, 0x20]), 8.5)
+        XCTAssertEqual(SMC.decodePowerReading(type: "flt ", bytes: [0, 0, 0x20, 0x41]), 10)
+        XCTAssertNil(SMC.decodePowerReading(type: "si32", bytes: [0]))
+
+        var sample = BatteryMenuSnapshot(pluggedIn: true, inputWatts: 25, batteryWatts: 10)
+        sample.applyHardwarePower(adapterWatts: 33, batteryMilliwatts: 12300, systemWatts: 19)
+        XCTAssertEqual(sample.inputWatts, 33)
+        XCTAssertEqual(sample.batteryWatts, 12.3)
+        XCTAssertEqual(sample.systemWatts, 19)
+
+        var unplugged = BatteryMenuSnapshot(batteryWatts: -7)
+        unplugged.applyHardwarePower(adapterWatts: 33, batteryMilliwatts: 12300, systemWatts: .nan)
+        XCTAssertNil(unplugged.inputWatts)
+        XCTAssertEqual(unplugged.systemWatts, 7)
+        unplugged.applyHardwarePower(adapterWatts: nil, batteryMilliwatts: batteryMilliwatts, systemWatts: nil)
+        XCTAssertEqual(unplugged.systemWatts, 8.096)
+    }
+    func testFastPowerUpdateKeepsSlowSectionsAndClearsUnpluggedInput() {
+        var dashboard = BatteryMenuSnapshot()
+        dashboard.pluggedIn = true
+        dashboard.inputWatts = 30
+        dashboard.batteryWatts = 16
+        dashboard.appEnergy = [.init(pid: 42, name: "Test app", watts: 1.5)]
+        dashboard.devices = [.init(id: "test", name: "Test device", symbol: "ipad", detail: "Connected", level: 88)]
+        dashboard.condition = "Normal"
+        dashboard.health = 91
+        var sample = BatteryMenuSnapshot()
+        sample.level = 100
+        sample.batteryWatts = -9.5
+        dashboard.updatePower(from: sample)
+        XCTAssertNil(dashboard.inputWatts)
+        XCTAssertEqual(dashboard.systemWatts, 9.5)
+        XCTAssertEqual(dashboard.level, 100)
+        XCTAssertEqual(dashboard.appEnergy.first?.watts, 1.5)
+        XCTAssertEqual(dashboard.devices.first?.level, 88)
+        XCTAssertEqual(dashboard.health, 91)
+    }
+
+    func testPeripheralBatterySourcesMergeWithPinnedIDsAndSavedColourIntact() throws {
+        let now = Date()
+        let bluetooth = OrbitBatteryDevice(id: "bluetooth:mouse", name: "Inphic BT Mouse", symbol: "computermouse.fill", level: nil,
+            charging: false, connected: true, observedAt: now, detail: "Battery unavailable", widgetAccent: "mint")
+        let nearby = OrbitBatteryDevice(id: "nearby:mouse", name: "Inphic BT Mouse", symbol: "wave.3.right", level: 87,
+            charging: false, connected: true, observedAt: now, detail: "Bluetooth · charging state unavailable")
+        let result = OrbitDeviceReconciler.reconcile([bluetooth, nearby], combine: true, at: now)
+        let mouse = try XCTUnwrap(result.first)
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(mouse.id, bluetooth.id)
+        XCTAssertEqual(mouse.symbol, bluetooth.symbol)
+        XCTAssertEqual(mouse.usableLevel(at: now), 87)
+        XCTAssertEqual(mouse.widgetAccent, "mint")
+        XCTAssertTrue(mouse.aliases?.contains(nearby.id) == true)
+        XCTAssertEqual(OrbitBatterySnapshot(writtenAt: now, devices: result).selected(ids: [bluetooth.id, nearby.id], at: now).count, 1)
+        XCTAssertEqual(OrbitDeviceReconciler.reconcile(result, combine: true, at: now), result)
+    }
+
+    func testPeripheralAmbiguityAndGenericNamesStaySeparate() {
+        let now = Date()
+        func device(_ id: String, _ name: String = "Inphic BT Mouse", _ symbol: String = "computermouse.fill") -> OrbitBatteryDevice {
+            .init(id: id, name: name, symbol: symbol, level: 80, charging: false, connected: true, observedAt: now, detail: "")
+        }
+        XCTAssertEqual(OrbitDeviceReconciler.reconcile([device("bluetooth:one"), device("bluetooth:two"), device("nearby:one")], combine: true, at: now).count, 3)
+        XCTAssertEqual(OrbitDeviceReconciler.reconcile([device("bluetooth:one"), device("nearby:one"), device("nearby:two")], combine: true, at: now).count, 3)
+        XCTAssertEqual(OrbitDeviceReconciler.reconcile([device("bluetooth:one", "Bluetooth Mouse"), device("nearby:one", "Bluetooth Mouse")], combine: true, at: now).count, 2)
+        XCTAssertEqual(OrbitDeviceReconciler.reconcile([device("bluetooth:left", "AirPods · Left", "airpods"), device("bluetooth:right", "AirPods · Right", "airpods"), device("bluetooth:case", "AirPods · Case", "airpods")], combine: true, at: now).count, 3)
+    }
+
+    func testReturningSingleSourceRetainsIdentityWithoutChangingLiveStatus() {
+        let now = Date()
+        let known = OrbitBatteryDevice(id: "bluetooth:mouse", name: "Inphic BT Mouse", symbol: "computermouse.fill", level: nil,
+            charging: false, connected: false, observedAt: now.addingTimeInterval(-1000), detail: "Offline", aliases: ["nearby:mouse"])
+        let incoming = OrbitBatteryDevice(id: "nearby:mouse", name: known.name, symbol: "wave.3.right", level: 64,
+            charging: true, connected: true, observedAt: now, detail: "Current reading")
+        let result = OrbitDeviceReconciler.retainingIdentity(of: incoming, known: [known])
+        XCTAssertEqual(result.id, known.id)
+        XCTAssertEqual(result.level, incoming.level)
+        XCTAssertEqual(result.charging, incoming.charging)
+        XCTAssertEqual(result.connected, incoming.connected)
+        XCTAssertEqual(result.observedAt, incoming.observedAt)
+        XCTAssertEqual(result.detail, incoming.detail)
+        XCTAssertTrue(result.aliases?.contains(incoming.id) == true)
+    }
+
+    func testPeripheralIdentityDoesNotOverrideDisabledPhoneCombiningOrCharging() throws {
+        let now = Date()
+        let phone = OrbitBatteryDevice(id: "phone:old", name: "Study iPad", symbol: "ipad", level: 20,
+            charging: false, connected: false, observedAt: now, detail: "Offline", aliases: ["nearby:tablet"])
+        var raw = phone; raw.id = "nearby:tablet"; raw.aliases = nil
+        XCTAssertEqual(OrbitDeviceReconciler.retainingIdentity(of: raw, known: [phone]).id, raw.id)
+        let bluetooth = OrbitBatteryDevice(id: "bluetooth:mouse", name: "Inphic BT Mouse", symbol: "computermouse.fill", level: 87,
+            charging: true, connected: true, observedAt: now, detail: "Charging")
+        var nearby = bluetooth; nearby.id = "nearby:mouse"; nearby.symbol = "wave.3.right"; nearby.charging = false
+        let merged = try XCTUnwrap(OrbitDeviceReconciler.reconcile([nearby, bluetooth], combine: false, at: now).first)
+        XCTAssertTrue(merged.charging)
+        XCTAssertEqual(merged.detail, "Charging")
+    }
+
     func testNativeMacAlertRequiresMacIdentityAndVerifiedHost() {
         let match = MacNativeBatteryAlertMatcher.matches
         XCTAssertTrue(match("com.apple.controlcenter", ["Low Battery", "Your Mac will sleep soon unless plugged into a power outlet."], 320, 100))

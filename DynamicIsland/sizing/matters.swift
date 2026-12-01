@@ -102,9 +102,13 @@ func sideLyricsRequiredNotchWidth() -> CGFloat {
 }
 
 var openNotchSize: CGSize {
+    getOpenNotchSize(for: nil)
+}
+
+func getOpenNotchSize(for screenName: String?) -> CGSize {
     let storedWidth = Defaults[.openNotchWidth]
     let minWidth = currentRecommendedMinimumNotchWidth()
-    let maxWidth = maxAllowedNotchWidth()
+    let maxWidth = maxAllowedNotchWidth(for: screenName)
     let width = min(max(storedWidth, minWidth, sideLyricsRequiredNotchWidth()), maxWidth)
     return .init(width: width, height: 200)
 }
@@ -315,7 +319,37 @@ func notchTopScreenBleed(for screenName: String?) -> CGFloat {
 /// Vertical offset from the top screen edge for the Dynamic Island pill.
 /// Creates a visual gap so the pill floats below the menu bar, mimicking
 /// the iPhone's Dynamic Island detachment from the physical screen edge.
-let dynamicIslandTopOffset: CGFloat = 6
+let dynamicIslandTopOffset: CGFloat = 6 // Lock-screen overlays retain their established position.
+
+func floatingIslandTopInset(for screenName: String?) -> CGFloat {
+    let screen = screenName.flatMap { name in NSScreen.screens.first { $0.localizedName == name } } ?? NSScreen.main
+    guard let screen,
+          shouldUseDynamicIslandMode(for: screenName) else { return 0 }
+    let menuBar = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
+    return CompactIslandMetrics.topInset(menuBarHeight: menuBar, gap: Defaults[.islandVerticalGap])
+}
+
+enum CompactIslandMetrics {
+    private static func menuBarHeight(_ height: CGFloat) -> CGFloat {
+        height.isFinite && height > 0 ? height : 24
+    }
+
+    static func idleSize(menuBarHeight: CGFloat) -> CGSize {
+        CGSize(width: idleSize.width, height: max(20, min(idleSize.height, Self.menuBarHeight(menuBarHeight) - 2)))
+    }
+
+    static func topInset(menuBarHeight: CGFloat, gap: Double) -> CGFloat {
+        let height = idleSize(menuBarHeight: menuBarHeight).height
+        return max(1, (Self.menuBarHeight(menuBarHeight) - height) / 2 + CGFloat(min(40, max(-4, gap.isFinite ? gap : 0))))
+    }
+    static let idleSize = CGSize(width: 96, height: 25)
+    static func musicWidth(measuredTitle: CGFloat, visualizerWidth: CGFloat) -> CGFloat {
+        min(280, max(148, ceil(max(0, measuredTitle)) + 14 + 24 + 24 + visualizerWidth))
+    }
+    static func timerWidth(characterCount: Int) -> CGFloat {
+        max(132, 84 + CGFloat(max(1, characterCount)) * 10)
+    }
+}
 
 /// Extra horizontal padding applied OUTSIDE the pill clip shape in Dynamic
 /// Island mode so the drop shadow has room to render without being clipped
@@ -354,6 +388,10 @@ func getClosedNotchSize(screen: String? = nil) -> CGSize {
 
     // Check if the screen is available
     if let screen = selectedScreen {
+        let menuBarHeight = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
+        if screen.safeAreaInsets.top <= 0 && Defaults[.externalDisplayStyle] == .dynamicIsland {
+            return CompactIslandMetrics.idleSize(menuBarHeight: menuBarHeight)
+        }
         // Calculate and set the exact width of the notch
         if let measuredWidth = PhysicalNotchLayout.measuredWidth(for: screen) {
             let configuredWidth = Defaults[.customizePhysicalNotchWidth]
@@ -372,13 +410,14 @@ func getClosedNotchSize(screen: String? = nil) -> CGSize {
             if Defaults[.notchHeightMode] == .matchRealNotchSize {
                 notchHeight = screen.safeAreaInsets.top
             } else if Defaults[.notchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
+                notchHeight = menuBarHeight
             }
+            notchHeight = max(screen.safeAreaInsets.top, notchHeight)
         } else {
             // This is a display WITHOUT a notch - use non-notch height settings
             notchHeight = Defaults[.nonNotchHeight]
-            if Defaults[.nonNotchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
+            if Defaults[.nonNotchHeightMode] == .matchMenuBar, menuBarHeight > 0 {
+                notchHeight = menuBarHeight
             }
         }
     }

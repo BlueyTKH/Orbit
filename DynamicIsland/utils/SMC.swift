@@ -200,6 +200,27 @@ public class SMC {
     public func close() -> kern_return_t {
         return IOServiceClose(conn)
     }
+
+    /// Read the numeric formats used by the battery and adapter power keys.
+    /// Older Macs can omit any of these keys.
+    func powerReading(_ key: String) -> Double? {
+        var value = SMCVal_t(key)
+        guard conn != 0, read(&value) == KERN_SUCCESS else { return nil }
+        return Self.decodePowerReading(type: value.dataType, bytes: Array(value.bytes.prefix(Int(value.dataSize))))
+    }
+
+    static func decodePowerReading(type: String, bytes: [UInt8]) -> Double? {
+        switch (type, bytes.count) {
+        case ("si32", 4), ("flt ", 4):
+            let bits = UInt32(bytes: (bytes[3], bytes[2], bytes[1], bytes[0]))
+            return type == "si32" ? Double(Int32(bitPattern: bits)) : Double(Float(bitPattern: bits))
+        case ("sp78", 2), ("sp96", 2):
+            let bits = UInt16(bytes: (bytes[0], bytes[1]))
+            return Double(Int16(bitPattern: bits)) / (type == "sp78" ? 256 : 64)
+        default:
+            return nil
+        }
+    }
     
     public func getValue(_ key: String) -> Double? {
         var result: kern_return_t = 0
@@ -493,6 +514,7 @@ public class SMC {
             return result
         }
         
+        guard output.result == 0, (1...32).contains(output.keyInfo.dataSize) else { return kIOReturnNotFound }
         value.pointee.dataSize = UInt32(output.keyInfo.dataSize)
         value.pointee.dataType = output.keyInfo.dataType.toString()
         input.keyInfo.dataSize = output.keyInfo.dataSize
@@ -502,6 +524,7 @@ public class SMC {
         if result != kIOReturnSuccess {
             return result
         }
+        guard output.result == 0 else { return kIOReturnNotFound }
         
         memcpy(&value.pointee.bytes, &output.bytes, Int(value.pointee.dataSize))
         

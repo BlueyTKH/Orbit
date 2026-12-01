@@ -22,7 +22,6 @@ import SwiftUI
 import AVFoundation
 import AppKit
 import Defaults
-import os
 
 class TimerManager: ObservableObject {
     // MARK: - Properties
@@ -124,11 +123,9 @@ class TimerManager: ObservableObject {
     }
     
     private var timerInstance: Timer?
-    private var cancellables = Set<AnyCancellable>()
     private var soundPlayer: AVAudioPlayer?
     private var smoothCloseWorkItem: DispatchWorkItem?
     private var lifecycle = TimerLifecycle()
-    private let logger = os.Logger(subsystem: "com.kayhsen.NotchFlow", category: "TimerManager")
 
     /// Identifies the current timer run. Delayed cleanup must match this value
     /// before changing presentation state.
@@ -142,29 +139,68 @@ class TimerManager: ObservableObject {
         lifecycle.completedSessionID
     }
     // MARK: - Initialization
+    private var deadline: Date?
+    private static let recoveryKey = "orbitManualTimerRecoveryV1"
+
     private init() {
-        // Views observe TimerManager, not the bridge; forward capability
-        // changes so allowsManualInteraction reflects Clock app lifecycle.
-        SystemTimerBridge.shared.$canControlClockTimer
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
+        guard let data = UserDefaults.standard.data(forKey: Self.recoveryKey),
+              let saved = try? JSONDecoder().decode(TimerRecoveryState.self, from: data),
+              saved.isValid else { return }
+        beginTimerSession()
+        activeSource = .manual
+        isTimerActive = true
+        timerName = saved.name
+        totalDuration = saved.duration
+        activePresetId = saved.presetID
+        isPaused = saved.paused
+        deadline = saved.deadline
+        remainingTime = saved.remaining(at: Date())
+        elapsedTime = totalDuration - remainingTime
+        isFinished = remainingTime <= 0
+        lastUpdated = Date()
+        // Recover expired timers silently; do not replay an alarm on launch.
+        if !isPaused && !isFinished { scheduleCountdown() }
+    }
+
+    private func persistTimer() {
+        let saved = TimerRecoveryState(name: timerName, duration: totalDuration,
+            pausedRemaining: remainingTime, paused: isPaused,
+            deadline: deadline, presetID: activePresetId)
+        if let data = try? JSONEncoder().encode(saved) {
+            UserDefaults.standard.set(data, forKey: Self.recoveryKey)
+        }
+    }
+
+    private func scheduleCountdown() {
+        timerInstance?.invalidate()
+        timerInstance = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.updateCountdown() }
+        }
+    }
+
+    private func updateCountdown() {
+        guard isTimerActive, !isPaused, !isFinished, let deadline else { return }
+        remainingTime = max(0, ceil(deadline.timeIntervalSinceNow))
+        elapsedTime = totalDuration - remainingTime
+        lastUpdated = Date()
+        if remainingTime == 0 {
+            isFinished = true
+            isOvertime = false
+            timerInstance?.invalidate()
+            timerInstance = nil
+            persistTimer()
+            playTimerSound()
+        }
     }
     
     deinit {
         timerInstance?.invalidate()
         smoothCloseWorkItem?.cancel()
         soundPlayer?.stop()
-        cancellables.removeAll()
     }
     
     // MARK: - Timer Methods
     func startTimer(duration: TimeInterval, name: String = "Timer", preset: TimerPreset? = nil) {
-        if activeSource == .external {
-            endExternalTimer(triggerSmoothClose: false)
-        }
 
         // Stop any existing timer
         timerInstance?.invalidate()
@@ -187,30 +223,9 @@ class TimerManager: ObservableObject {
 
         activePresetId = preset?.id
         
-        // Start countdown timer
-        timerInstance = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            
-            Task { @MainActor in
-                if !self.isPaused {
-                    if self.remainingTime > 0 {
-                        // Normal countdown
-                        self.remainingTime -= 1
-                        self.elapsedTime = self.totalDuration - self.remainingTime
-                        self.lastUpdated = Date()
-                    } else if self.remainingTime == 0 {
-                        self.isFinished = true
-                        self.isOvertime = false
-                        self.remainingTime = 0
-                        self.elapsedTime = self.totalDuration
-                        self.timerInstance?.invalidate()
-                        self.timerInstance = nil
-                        self.playTimerSound()
-                        self.lastUpdated = Date()
-                    }
-                }
-            }
-        }
+        deadline = Date().addingTimeInterval(duration)
+        persistTimer()
+        scheduleCountdown()
     }
     
     func startDemoTimer(duration: TimeInterval) {
@@ -218,19 +233,6 @@ class TimerManager: ObservableObject {
     }
     
     func stopTimer() {
-        if activeSource == .external {
-            if isFinished || isOvertime {
-                endExternalTimer(triggerSmoothClose: true)
-                return
-            }
-            SystemTimerBridge.shared.controlClockTimer(.cancel) { [weak self] success in
-                guard let self else { return }
-                if !success {
-                    self.endExternalTimer(triggerSmoothClose: true)
-                }
-            }
-            return
-        }
 
         timerInstance?.invalidate()
         timerInstance = nil
@@ -245,10 +247,6 @@ class TimerManager: ObservableObject {
     }
     
     func forceStopTimer() {
-        if activeSource == .external {
-            endExternalTimer(triggerSmoothClose: false)
-            return
-        }
 
         // Immediate stop for user action (stop button)
         timerInstance?.invalidate()
@@ -261,146 +259,31 @@ class TimerManager: ObservableObject {
     }
     
     func pauseTimer() {
-        if activeSource == .external {
-            SystemTimerBridge.shared.controlClockTimer(.pause) { [weak self] success in
-                if !success {
-                    self?.logExternalControlFailure("pause")
-                }
-            }
-            return
-        }
         guard activeSource == .manual else { return }
         guard isTimerActive && !isPaused else { return }
+        updateCountdown()
+        guard !isFinished else { return }
         isPaused = true
+        deadline = nil
+        persistTimer()
         timerInstance?.invalidate()
         timerInstance = nil
     }
     
     func resumeTimer() {
-        if activeSource == .external {
-            SystemTimerBridge.shared.controlClockTimer(.resume) { [weak self] success in
-                if !success {
-                    self?.logExternalControlFailure("resume")
-                }
-            }
-            return
-        }
         guard activeSource == .manual else { return }
         guard isTimerActive && isPaused else { return }
         isPaused = false
         lastUpdated = Date()
         
-        // Resume countdown timer with same logic as start timer
-        timerInstance = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            
-            Task { @MainActor in
-                if !self.isPaused {
-                    if self.remainingTime > 0 {
-                        // Normal countdown
-                        self.remainingTime -= 1
-                        self.elapsedTime = self.totalDuration - self.remainingTime
-                        self.lastUpdated = Date()
-                    } else if self.remainingTime == 0 {
-                        self.isFinished = true
-                        self.isOvertime = false
-                        self.remainingTime = 0
-                        self.elapsedTime = self.totalDuration
-                        self.timerInstance?.invalidate()
-                        self.timerInstance = nil
-                        self.playTimerSound()
-                        self.lastUpdated = Date()
-                    }
-                }
-            }
-        }
+        deadline = Date().addingTimeInterval(remainingTime)
+        persistTimer()
+        scheduleCountdown()
     }
 
-    func adoptExternalTimer(name: String, totalDuration: TimeInterval, remaining: TimeInterval, isPaused: Bool) {
-        guard activeSource != .manual else { return }
-
-        timerInstance?.invalidate()
-        timerInstance = nil
-        soundPlayer?.stop()
-        beginTimerSession()
-
-        activeSource = .external
-
-        let clampedTotal = totalDuration > 0 ? totalDuration : max(totalDuration, remaining)
-
-        withAnimation(.smooth) {
-            isTimerActive = true
-        }
-
-        timerName = name.isEmpty ? "Clock Timer" : name
-        self.totalDuration = clampedTotal
-        remainingTime = remaining
-        elapsedTime = max(0, clampedTotal - remaining)
-        self.isPaused = isPaused
-        isFinished = false
-        isOvertime = remaining < 0
-        activePresetId = nil
-        lastUpdated = Date()
-    }
-
-    func updateExternalTimer(remaining: TimeInterval, totalDuration: TimeInterval?, isPaused paused: Bool, name: String? = nil) {
-        guard activeSource == .external else { return }
-
-        // Clock may reuse both the timer ID and duration. A positive update
-        // after completion is nevertheless a new run and must invalidate the
-        // previous run's delayed close.
-        if remaining > 0 && (isFinished || isOvertime || remainingTime <= 0) {
-            beginTimerSession()
-            withAnimation(.smooth) {
-                isTimerActive = true
-            }
-        }
-
-        if let name, !name.isEmpty, name != timerName {
-            timerName = name
-        }
-
-        if let totalDuration, totalDuration > 0 {
-            self.totalDuration = max(totalDuration, self.totalDuration)
-        } else if self.totalDuration <= 0 {
-            self.totalDuration = max(self.totalDuration, remaining)
-        }
-
-        remainingTime = remaining
-        elapsedTime = max(0, self.totalDuration - remaining)
-        isOvertime = remaining < 0
-        isPaused = paused
-        isFinished = remaining <= 0 && !isOvertime
-        lastUpdated = Date()
-    }
-
-    func completeExternalTimer() {
-        guard activeSource == .external else { return }
-
-        lifecycle.completeSession()
-        remainingTime = 0
-        elapsedTime = totalDuration
-        isOvertime = false
-        isFinished = true
-        lastUpdated = Date()
-        scheduleSmoothClose()
-    }
-
-    func endExternalTimer(triggerSmoothClose: Bool) {
-        guard activeSource == .external else { return }
-
-        if triggerSmoothClose && isTimerActive {
-            scheduleSmoothClose()
-        } else {
-            withAnimation(.smooth) {
-                isTimerActive = false
-            }
-        }
-
-        resetTimer()
-    }
-    
     private func resetTimer() {
+        deadline = nil
+        UserDefaults.standard.removeObject(forKey: Self.recoveryKey)
         endTimerSession()
         withAnimation(.smooth) {
             isTimerActive = false
@@ -422,31 +305,15 @@ class TimerManager: ObservableObject {
         return Defaults[.timerPresets].first { $0.id == presetId }
     }
 
-    var isExternalTimerActive: Bool {
-        activeSource == .external && isTimerActive
-    }
-
     var hasManualTimerRunning: Bool {
         activeSource == .manual && isTimerActive
     }
 
-    var allowsManualInteraction: Bool {
-        switch activeSource {
-        case .external:
-            return SystemTimerBridge.shared.canControlClockTimer
-        default:
-            return true
-        }
-    }
-
-    private func logExternalControlFailure(_ action: String) {
-        logger.error("Failed to \(action) external Clock timer; state not changed")
-    }
+    var allowsManualInteraction: Bool { true }
 
     enum TimerSource: String {
         case none
         case manual
-        case external
     }
 
     private func scheduleSmoothClose() {
@@ -544,5 +411,23 @@ class TimerManager: ObservableObject {
         } else {
             return String(format: "%d:%02d", minutes, remainingSeconds)
         }
+    }
+}
+
+/// Persist a deadline for running timers and a fixed amount for paused timers.
+struct TimerRecoveryState: Codable {
+    var name: String
+    var duration: TimeInterval
+    var pausedRemaining: TimeInterval
+    var paused: Bool
+    var deadline: Date?
+    var presetID: UUID?
+    var isValid: Bool {
+        duration.isFinite && duration > 0 && pausedRemaining.isFinite
+            && pausedRemaining >= 0 && pausedRemaining <= duration
+            && (paused || (deadline?.timeIntervalSinceReferenceDate.isFinite == true))
+    }
+    func remaining(at date: Date) -> TimeInterval {
+        paused ? pausedRemaining : min(duration, max(0, ceil(deadline?.timeIntervalSince(date) ?? 0)))
     }
 }

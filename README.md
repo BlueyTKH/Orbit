@@ -6,7 +6,7 @@ Orbit brings your devices, battery information, media and everyday controls toge
 ## Orbit 3.0 — Public
 
 - **Battery menu:** coloured percentage icon, charging indicator inside the battery, power input and draw, health, cycles and history.
-- **Native widgets:** rings, list or bars; small through extra large; choose devices per widget, or keep the lowest available battery first. Optional monochrome and list progress bars.
+- **Native widgets:** rings, list or bars; small through extra large; choose devices per widget, or keep the lowest available battery first. Device palettes, battery-status colours, a single accent or custom colours by displayed position; optional monochrome and list progress bars.
 - **Device batteries:** Mac, connected AirPods earbuds, fresh case readings when macOS provides them, Bluetooth audio, supported mouse/keyboard/trackpad batteries, optional nearby Bluetooth battery-service reads and an optional trusted iPhone/iPad USB/Wi-Fi reader.
 - **Everyday tools:** media controls, timers, break reminders, recording status, Stats, window snapping, clipboard, Shelf, notes, calendar, downloads, shortcuts and existing integrations.
 - **Refreshed Settings:** grouped navigation, distinct page colours, clearer typography, search, and system/light/dark themes.
@@ -19,7 +19,7 @@ Open **Settings → Batteries & Widgets**. Enable nearby Bluetooth discovery and
 
 The optional trusted-device reader uses macOS’s MobileDevice framework. It reads already-trusted iPhones/iPads over USB or a reachable Wi-Fi sync connection; it never pairs a device or changes sync settings. This route may require connecting once, unlocking and approving Trust, then enabling Wi-Fi visibility in Finder. Detailed phone health and Apple Watch battery are not included.
 
-Add desktop/Notification Center widgets through **Edit Widgets → Orbit Batteries**. Right-click a widget → **Edit Widget** for style and device choices. Empty device selection means Automatic. Widgets follow macOS’s refresh scheduling; they are not one-second live displays. Missing/stale readings remain unavailable and show their update age.
+Add desktop/Notification Center widgets through **Edit Widgets → Orbit Batteries**. Right-click a widget → **Edit Widget** for style, colour and device choices. Custom colours follow displayed positions; explicitly select devices to keep their order stable. Empty device selection means Automatic. Widgets follow macOS’s refresh scheduling; they are not one-second live displays. Missing/stale readings remain unavailable and show their update age.
 
 ## Updating from NotchFlow
 

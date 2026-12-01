@@ -281,7 +281,7 @@ final class AccessoryConnectionManager: NSObject, ObservableObject {
         let now = Date()
         pending.removeAll { $0.expires < now || !enabled($0.event) }
         let coordinator = DynamicIslandViewCoordinator.shared
-        guard awake, Defaults[.enableSystemHUD], (NSApp.delegate as? AppDelegate)?.vm.notchState != .open,
+        guard awake, Defaults[.enableSystemHUD], !(AppDelegate.shared?.hasOpenNotchPanel ?? false),
               (!coordinator.sneakPeek.show || [.music, .desktop].contains(coordinator.sneakPeek.type)),
               (!coordinator.expandingView.show || [.music, .timer, .recording].contains(coordinator.expandingView.type)),
               let index = pending.firstIndex(where: { $0.ready <= now }) else { return }

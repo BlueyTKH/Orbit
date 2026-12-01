@@ -21,6 +21,7 @@
  */
 
 import Cocoa
+import Combine
 import Defaults
 import Foundation
 import IOKit.ps
@@ -111,6 +112,9 @@ class BatteryStatusViewModel: ObservableObject {
     @Published private(set) var activeAirPodsBatteryWarning: AirPodsBatteryReading?
     @Published private(set) var previewCanvasActive = false
     private var previewCanvasCleanup: Task<Void, Never>?
+    @Published private(set) var accessoryCanvasActive = false
+    private var accessoryCanvasCleanup: Task<Void, Never>?
+    private var accessoryCanvasSubscription: AnyCancellable?
     private(set) var isAccessoryConnectionPreview = false
     private var mouseBatteryClock: MouseBatteryPresentationClock?
     private var mouseBatteryFallback: Task<Void, Never>?
@@ -133,6 +137,21 @@ class BatteryStatusViewModel: ObservableObject {
         lowBatteryWarningTracker.resetRecoveredWarnings(at: levelBattery)
         saveLowBatteryWarningState()
         setupMonitor()
+        accessoryCanvasSubscription = coordinator.$expandingView
+            .map { $0.show && $0.type == .battery }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] visible in
+                guard let self, self.accessoryCanvasActive else { return }
+                self.accessoryCanvasCleanup?.cancel()
+                guard !visible else { return }
+                self.accessoryCanvasCleanup = Task { @MainActor [weak self] in
+                    // Retain invisible drawing room through the existing dismissal.
+                    try? await Task.sleep(for: .seconds(0.6))
+                    guard !Task.isCancelled else { return }
+                    self?.accessoryCanvasActive = false
+                }
+            }
     }
 
     /// Sets up the initial power status by fetching battery information
@@ -364,6 +383,14 @@ class BatteryStatusViewModel: ObservableObject {
             ? MouseBatteryPresentationClock(duration: duration, hasBattery: accessoryEvent?.main != nil) : nil
         let hideDelay = mouseBatteryClock?.initialHideDelay ?? TimeInterval(max(1, duration))
         let targetScreenName = resolvedTemporaryHUDTargetScreenName()
+        if accessoryEvent != nil || airPodsReading != nil {
+            accessoryCanvasCleanup?.cancel()
+            accessoryCanvasActive = true
+            // Real reconnects need the same preflight as previews, including
+            // mice whose battery arrives later. Reserve before publishing content.
+            NotificationCenter.default.post(name: .notchflowPrepareBatteryPreview, object: nil,
+                userInfo: targetScreenName.map { ["screenName": $0] })
+        }
         if force {
             previewCanvasCleanup?.cancel()
             previewCanvasActive = true

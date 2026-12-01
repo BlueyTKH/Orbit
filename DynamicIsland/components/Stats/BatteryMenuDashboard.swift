@@ -18,13 +18,13 @@ enum BatteryMenuIcon {
             let path = NSBezierPath(roundedRect: body, xRadius: 4, yRadius: 4)
             let accent = color ? tint(level: level, charging: charging, lowPower: lowPower) : .labelColor
             accent.withAlphaComponent(0.22).setFill(); path.fill()
-            accent.withAlphaComponent(0.7).setStroke(); path.lineWidth = 0.8; path.stroke()
+            accent.withAlphaComponent(0.8).setStroke(); path.lineWidth = 0.75; path.stroke()
             accent.setFill()
             let fill = NSRect(x: body.minX, y: body.minY, width: body.width * CGFloat(min(100, max(0, level ?? 0))) / 100, height: body.height)
             NSGraphicsContext.saveGraphicsState(); path.addClip(); NSBezierPath(rect: fill).fill(); NSGraphicsContext.restoreGraphicsState()
             NSBezierPath(roundedRect: NSRect(x: width + 1.5, y: 5.5, width: 2, height: 6), xRadius: 1, yRadius: 1).fill()
             let text = level.map(String.init) ?? "—"
-            let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+            let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
             let textSize = (text as NSString).size(withAttributes: [.font: font])
             let boltWidth: CGFloat = charging ? 6 : 0
             let gap: CGFloat = charging && percentage ? 2 : 0
@@ -247,11 +247,13 @@ struct BatteryMenuDashboard: View {
                 Text("\(rating) W adapter capacity · actual input is shown above")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
-            Text("macOS telemetry can refresh slowly. Mac draw is input minus net battery charging; unavailable readings stay blank.")
+            Text(snapshot.measuredSystemWatts != nil
+                 ? "Reads hardware power every second while this menu is open."
+                 : "Checks every second. Some Macs supply new power readings less often.")
                 .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(14).background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
-            .animation(.easeInOut(duration: 0.35), value: snapshot.inputWatts)
-            .animation(.easeInOut(duration: 0.35), value: snapshot.batteryWatts)
+            .animation(.easeOut(duration: 0.12), value: snapshot.inputWatts)
+            .animation(.easeOut(duration: 0.12), value: snapshot.batteryWatts)
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.07), lineWidth: 1))
     }
     private func flowRow(_ title: String, icon: String, watts: Double?, color: Color) -> some View {

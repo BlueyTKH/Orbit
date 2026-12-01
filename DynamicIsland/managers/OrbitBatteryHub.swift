@@ -89,20 +89,22 @@ import CryptoKit
         let known = OrbitDeviceReconciler.reconcile(previous, combine: combine, at: now)
         var mergedCurrent = OrbitDeviceReconciler.reconcile(current, combine: combine, at: now)
         for index in mergedCurrent.indices {
-            if let old = known.first(where: { $0.id == mergedCurrent[index].id }), mergedCurrent[index].id.hasPrefix("phone:") {
-                let aliases = (old.aliases ?? []) + (mergedCurrent[index].aliases ?? [])
-                var seen = Set<String>()
-                mergedCurrent[index].aliases = Array(aliases.filter { seen.insert($0).inserted }.prefix(256))
-            }
+            mergedCurrent[index] = OrbitDeviceReconciler.retainingIdentity(of: mergedCurrent[index], known: known)
         }
+        mergedCurrent = OrbitDeviceReconciler.reconcile(mergedCurrent, combine: combine, at: now)
         let ids = Set(mergedCurrent.flatMap { [$0.id] + ($0.aliases ?? []) })
         let offline = known.filter { !ids.contains($0.id) && (combine || !$0.id.hasPrefix("phone:")) && now.timeIntervalSince($0.observedAt) < 7 * 86400 }
             .prefix(32).map { old -> OrbitBatteryDevice in
                 var value = old; value.connected = false; value.level = nil; value.detail = "Offline"; return value
             }
-        let merged = (mergedCurrent + offline).sorted { $0.id < $1.id }
+        let colours = UserDefaults.standard.dictionary(forKey: "orbitDeviceWidgetAccents") as? [String: String] ?? [:]
+        let merged = (mergedCurrent + offline).sorted { $0.id < $1.id }.map { device in
+            var value = device
+            value.widgetAccent = colours[device.id] ?? (device.aliases ?? []).compactMap { colours[$0] }.first
+            return value
+        }
         if devices != merged { devices = merged }
-        let signature = merged.map { "\($0.id):\($0.level ?? -1):\($0.charging):\($0.connected)" }.joined(separator: "|")
+        let signature = merged.map { "\($0.id):\($0.level ?? -1):\($0.charging):\($0.connected):\($0.widgetAccent ?? "")" }.joined(separator: "|")
         let reload = signature != lastSignature && now.timeIntervalSince(lastReload) > 60
         if reload { lastReload = now; lastSignature = signature }
         let snapshot = OrbitBatterySnapshot(writtenAt: now, devices: merged)
@@ -115,6 +117,18 @@ import CryptoKit
                 Task { @MainActor in self?.storageError = "Widgets cannot access their shared battery data." }
             }
         }
+    }
+    func setWidgetAccent(_ accent: String, for deviceID: String) {
+        var colours = UserDefaults.standard.dictionary(forKey: "orbitDeviceWidgetAccents") as? [String: String] ?? [:]
+        // Clear old source IDs too, so Automatic cannot resurrect an alias colour.
+        for alias in devices.first(where: { $0.id == deviceID })?.aliases ?? [] { colours[alias] = nil }
+        colours[deviceID] = accent.isEmpty ? nil : accent
+        UserDefaults.standard.set(colours, forKey: "orbitDeviceWidgetAccents")
+        if let index = devices.firstIndex(where: { $0.id == deviceID }) {
+            devices[index].widgetAccent = accent.isEmpty ? nil : accent
+        }
+        lastReload = .distantPast
+        refresh()
     }
     static func id(_ value: String) -> String {
         "bluetooth:" + SHA256.hash(data: Data(value.lowercased().utf8)).map { String(format: "%02x", $0) }.joined()

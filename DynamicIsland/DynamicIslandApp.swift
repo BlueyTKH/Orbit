@@ -87,6 +87,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var windows: [NSScreen: NSWindow] = [:]
     var viewModels: [NSScreen: DynamicIslandViewModel] = [:]
+    var hasOpenNotchPanel: Bool {
+        Defaults[.showOnAllDisplays] ? viewModels.values.contains { $0.notchState == .open } : vm.notchState == .open
+    }
     var window: NSWindow?
     let vm: DynamicIslandViewModel = .init()
     @ObservedObject var coordinator = DynamicIslandViewCoordinator.shared
@@ -101,7 +104,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let downloadManager = DownloadManager.shared  // NEW: browser downloads detection
     let lockScreenPanelManager = LockScreenPanelManager.shared  // NEW: Lock screen music panel
     let mediaControlsStateCoordinator = MediaControlsStateCoordinator.shared
-    let systemTimerBridge = SystemTimerBridge.shared
     var closeNotchWorkItem: DispatchWorkItem?
     private var previousScreens: [NSScreen]?
     private var onboardingWindowController: NSWindowController?
@@ -287,6 +289,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     @objc func onScreenLocked(_: Notification) {
         print("Screen locked")
+        NotchBriefingManager.shared.dismiss()
         hideWindowsForLock()
     }
 
@@ -294,8 +297,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         print("Screen unlocked")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             guard let self = self else { return }
+            self.adjustWindowPosition(changeAlpha: false)
             self.restoreWindowsAfterLock()
-            self.adjustWindowPosition(changeAlpha: true)
         }
     }
 
@@ -387,12 +390,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Use the current required size instead of always using openNotchSize
         let baseSize = calculateRequiredNotchSize()
         let requiredSize = adjustedSizeForScreen(baseSize, screen: screen)
-        let roundedWidth = requiredSize.width.rounded()
-        let roundedHeight = requiredSize.height.rounded()
-        
+        let frame = DynamicIslandWindow.anchoredFrame(
+            size: requiredSize, screenFrame: screen.frame,
+            topBleed: notchTopScreenBleed(for: screen.localizedName)
+        )
+
         let window = DynamicIslandWindow(
-            contentRect: NSRect(
-                x: 0, y: 0, width: roundedWidth, height: roundedHeight),
+            contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -436,21 +440,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.alphaValue = 0
         }
         
-        let screenFrame = screen.frame
-        let topBleed = notchTopScreenBleed(for: screen.localizedName)
-        let centerX = screenFrame.origin.x + (screenFrame.width / 2)
-        let roundedWidth = window.frame.width.rounded()
-        let roundedHeight = window.frame.height.rounded()
-        let newX = (centerX - (roundedWidth / 2)).rounded()
-        let newY = (screenFrame.maxY + topBleed - roundedHeight).rounded()
+        let frame = DynamicIslandWindow.anchoredFrame(
+            size: window.frame.size, screenFrame: screen.frame,
+            topBleed: notchTopScreenBleed(for: screen.localizedName)
+        )
+        if window.frame != frame { window.setFrame(frame, display: false) }
 
-        window.setFrame(NSRect(
-            x: newX,
-            y: newY,
-            width: roundedWidth,
-            height: roundedHeight
-        ), display: false)
-        
         if changeAlpha {
             window.alphaValue = 1
         }
@@ -459,6 +454,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateWindowSizeIfNeeded() {
         // Calculate required size based on current state
         let requiredSize = calculateRequiredNotchSize()
+        if let report = NotchBriefingManager.shared.report {
+            prepareNotchBriefing(report)
+            return
+        }
         let animateResize = shouldAnimateResize(for: requiredSize)
         let hasBreak = BreakReminderManager.shared.phase != .idle
         let needsBreakHandoff = hasBreak || wasPresentingBreak || breakResizeWorkItem != nil
@@ -479,7 +478,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             breakResizeWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
-        } else if (Defaults[.enableTimerFeature] && (TimerManager.shared.isTimerActive || TimerManager.shared.isFinished))
+        } else if BatteryStatusViewModel.shared.accessoryCanvasActive
+            || (Defaults[.enableTimerFeature] && (TimerManager.shared.isTimerActive || TimerManager.shared.isFinished))
             || (Defaults[.enableScreenRecordingDetection] && Defaults[.showRecordingIndicator]
                 && ScreenRecordingManager.shared.isRecording) {
             // Retain transparent room for the ordinary SwiftUI open/close
@@ -490,12 +490,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func prepareNotchBriefing(_ report: NotchBriefing) {
+        let closed = CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight)
+        let detail = report.surface(closed: closed, island: false, detailed: true)
+        let clearance = max(notchShadowPaddingValue(), dynamicIslandShadowInset * 2)
+        reserveBreakTransitionEnvelope(for: CGSize(width: detail.width, height: detail.height + clearance))
+    }
+
     private func reserveBreakTransitionEnvelope(for size: CGSize) {
         let entries: [(NSScreen, NSWindow)]
         if Defaults[.showOnAllDisplays] {
             entries = windows.map { ($0.key, $0.value) }
         } else if let window,
-                  let screen = window.screen ?? NSScreen.screens.first(where: { $0.frame.intersects(window.frame) }) ?? NSScreen.main {
+                  let screen = selectedNotchScreen(for: window) {
             entries = [(screen, window)]
         } else { return }
         for (screen, panel) in entries {
@@ -523,7 +530,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if TimerManager.shared.isFinished && Defaults[.enableTimerFeature] {
             return addShadowPadding(to: TimerFinishedPopup.size(closed: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight)))
         }
-        if BatteryStatusViewModel.shared.previewCanvasActive {
+        if BatteryStatusViewModel.shared.previewCanvasActive || BatteryStatusViewModel.shared.accessoryCanvasActive {
             return addShadowPadding(to: openNotchSize)
         }
         if BreakReminderManager.shared.phase != .idle && vm.notchState == .closed
@@ -560,6 +567,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                                       coordinator.sneakPeek.value == -1 &&
                                       AirPodsListeningMode.fromHUDSymbol(coordinator.sneakPeek.icon) != nil
         let isInlineSneakPeekActive = vm.notchState == .closed && 
+                                      !(coordinator.expandingView.show && coordinator.expandingView.type == .battery && BatteryStatusViewModel.shared.hasAccessoryHUD) &&
                                       Defaults[.enableSneakPeek] &&
                                       (
                                           coordinator.expandingView.show &&
@@ -671,7 +679,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 screenSharingAppActive: ScreenRecordingManager.shared.isScreenSharingAppActive,
                 opensNotchOnHover: Defaults[.openNotchOnHover]),
             expanded: true,
-            foregroundTimerActive: TimerManager.shared.isTimerActive && coordinator.timerLiveActivityEnabled
+            foregroundTimerActive: TimerManager.shared.isTimerActive && coordinator.timerLiveActivityEnabled,
+            foregroundReminderActive: !shouldUseDynamicIslandMode(for: vm.screen)
+                && Defaults[.enableReminderLiveActivity] && ReminderLiveActivityManager.shared.isActive
+                && (!coordinator.expandingView.show || coordinator.expandingView.type == .reminder),
+            durationCharacters: ScreenRecordingManager.shared.formattedDuration.count
         )
     }
 
@@ -703,8 +715,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func adjustedSizeForScreen(_ baseSize: CGSize, screen: NSScreen) -> CGSize {
         var adjusted = baseSize
         if shouldUseDynamicIslandMode(for: screen.localizedName) {
-            adjusted.width += dynamicIslandShadowInset * 2
-            adjusted.height += dynamicIslandTopOffset
+            adjusted.width = max(adjusted.width, 280) + dynamicIslandShadowInset * 2
+            // Room for the temporary 34pt control plus shadow, even when the
+            // resting island is much smaller. This is transparent host space.
+            adjusted.height = max(adjusted.height, 34 + dynamicIslandShadowInset * 2)
+            adjusted.height += floatingIslandTopInset(for: screen.localizedName)
         } else {
             adjusted.height += notchTopScreenBleed(for: screen.localizedName)
         }
@@ -712,8 +727,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func ensureWindowSize(_ size: CGSize, animated: Bool, force: Bool = false) {
-        if BatteryStatusViewModel.shared.previewCanvasActive {
-            reserveBreakTransitionEnvelope(for: addShadowPadding(to: openNotchSize))
+        if BatteryStatusViewModel.shared.previewCanvasActive || BatteryStatusViewModel.shared.accessoryCanvasActive {
+            reserveBreakTransitionEnvelope(for: size)
             return
         }
         if BreakReminderManager.shared.phase != .idle || breakResizeWorkItem != nil {
@@ -734,24 +749,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 resizeWindow(window, on: screen, to: screenSize, animated: animated)
             }
         } else if let window {
-            let screen = window.screen ?? NSScreen.screens.first { $0.frame.intersects(window.frame) } ?? NSScreen.main ?? NSScreen.screens.first
+            let screen = selectedNotchScreen(for: window)
             guard let screen else { return }
             let screenSize = adjustedSizeForScreen(size, screen: screen)
             resizeWindow(window, on: screen, to: screenSize, animated: animated)
         }
     }
 
+    private func selectedNotchScreen(for window: NSWindow) -> NSScreen? {
+        NSScreen.screens.first { $0.localizedName == vm.screen }
+            ?? window.screen
+            ?? NSScreen.main
+    }
+
     private func resizeWindow(_ window: NSWindow, on screen: NSScreen, to size: CGSize, animated: Bool) {
-        let screenFrame = screen.frame
-        let topBleed = notchTopScreenBleed(for: screen.localizedName)
-        // Clamp width to screen width so the notch never extends beyond screen edges on scaled displays
-        let clampedWidth = min(size.width, screenFrame.width).rounded()
-        let maxHeight = screenFrame.height + topBleed
-        let clampedHeight = min(size.height, maxHeight).rounded()
-        let centerX = screenFrame.midX
-        let newX = (centerX - (clampedWidth / 2)).rounded()
-        let newY = (screenFrame.maxY + topBleed - clampedHeight).rounded()
-        let targetFrame = NSRect(x: newX, y: newY, width: clampedWidth, height: clampedHeight)
+        let targetFrame = DynamicIslandWindow.anchoredFrame(
+            size: size, screenFrame: screen.frame,
+            topBleed: notchTopScreenBleed(for: screen.localizedName)
+        )
 
         // `open()` intentionally requests a forced resize so every display is
         // considered, but an unchanged frame still needs no AppKit display
@@ -765,6 +780,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // Unit tests load the model without starting live collectors or panels.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        #endif
+        if !AppRuntimeEnvironment.isUITesting { NotchBriefingManager.shared.start(app: self) }
         BatteryMenuBarController.shared.start()
         OrbitBatteryHub.shared.start()
         NearbyBatteryManager.shared.start()
@@ -882,7 +902,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.updateWindowSizeIfNeeded()
             }
         }
+        NotchBriefingManager.shared.$report.sink { _ in refreshActivityWindowSize() }.store(in: &cancellables)
         BatteryStatusViewModel.shared.$previewCanvasActive.removeDuplicates()
+            .sink { _ in refreshActivityWindowSize() }.store(in: &cancellables)
+        BatteryStatusViewModel.shared.$accessoryCanvasActive.removeDuplicates()
             .sink { _ in refreshActivityWindowSize() }.store(in: &cancellables)
         NotificationCenter.default.publisher(for: .notchflowPrepareBatteryPreview)
             .sink { [weak self] notification in
@@ -1601,11 +1624,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         previousScreens = currentScreens
         
-        if screensChanged {
-            DispatchQueue.main.async { [weak self] in
-                self?.cleanupWindows()
-                self?.adjustWindowPosition()
-            }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if screensChanged { self.cleanupWindows() }
+            self.adjustWindowPosition()
         }
     }
     
@@ -1633,11 +1655,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 
                 if let window = windows[screen], let viewModel = viewModels[screen] {
+                    viewModel.recalibrateClosedNotchSize()
                     positionWindow(window, on: screen, changeAlpha: changeAlpha)
-                    
-                    if viewModel.notchState == .closed {
-                        viewModel.close()
-                    }
                 }
             }
         } else {
@@ -1659,7 +1678,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             
             vm.screen = selectedScreen.localizedName
-            vm.notchSize = getClosedNotchSize(screen: selectedScreen.localizedName)
+            vm.recalibrateClosedNotchSize()
             
             if window == nil {
                 window = createDynamicIslandWindow(for: selectedScreen, with: vm)
@@ -1667,9 +1686,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if let window = window {
                 positionWindow(window, on: selectedScreen, changeAlpha: changeAlpha)
 
-                if vm.notchState == .closed {
-                    vm.close()
-                }
             }
         }
 

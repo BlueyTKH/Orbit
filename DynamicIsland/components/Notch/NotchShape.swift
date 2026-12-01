@@ -48,6 +48,12 @@ struct NotchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
+        // Handoffs can shrink the surface before animated radii settle.
+        // A radius larger than the new height makes the path extend ABOVE
+        // its own frame, which also makes that overflow pass the clip.
+        let topCornerRadius = min(max(0, self.topCornerRadius), max(0, rect.height), max(0, rect.width / 2))
+        let bottomCornerRadius = min(max(0, self.bottomCornerRadius),
+            max(0, rect.height - topCornerRadius), max(0, rect.width / 2 - topCornerRadius))
         var path = Path()
 
         path.move(
