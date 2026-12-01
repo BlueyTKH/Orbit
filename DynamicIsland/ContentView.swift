@@ -1299,6 +1299,10 @@ struct ContentView: View {
                 return .init(symbol: "", title: "", systemControl: control,
                     width: binary ? 160 : 220, height: binary ? 30 : 34)
             case .bluetoothAudio:
+                if coordinator.sneakPeek.value == -1,
+                   let mode = AirPodsListeningMode.fromHUDSymbol(coordinator.sneakPeek.icon) {
+                    return .init(symbol: "", title: "", listeningMode: mode, width: 184)
+                }
                 return .init(symbol: "headphones", title: "Audio connected", width: 172)
             default: break
             }
@@ -3378,6 +3382,7 @@ struct CompactIslandView: View {
     var tint: Color = .white
     var progress: Double? = nil
     var systemControl: IslandSystemControl? = nil
+    var listeningMode: AirPodsListeningMode? = nil
     var ringProgress: Double? = nil
     var artwork: NSImage? = nil
     var visualizer: AnyView? = nil
@@ -3388,6 +3393,13 @@ struct CompactIslandView: View {
         Group {
             if let systemControl {
                 controlContent(systemControl)
+            } else if let listeningMode {
+                HStack(spacing: 5) {
+                    AirPodsListeningModeSymbol(mode: listeningMode)
+                    AirPodsListeningModeLabel(mode: listeningMode)
+                    Spacer(minLength: 0)
+                    AirPodsListeningModeSignal(mode: listeningMode)
+                }
             } else {
                 activityContent
             }

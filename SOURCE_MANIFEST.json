@@ -21,8 +21,8 @@
   },
   {
     "path": "CHANGELOG.md",
-    "bytes": 568,
-    "sha256": "9574bff83472abf3c0b171af0a2fc465741c9c16d0a2763c42db1881a0f85c8e"
+    "bytes": 712,
+    "sha256": "00c8ef93aaaadb9fe248929c213d38a8e016450d9d0740ad770e38ac5b22a83c"
   },
   {
     "path": "CODE_OF_CONDUCT.md",
@@ -361,8 +361,8 @@
   },
   {
     "path": "DynamicIsland/ContentView.swift",
-    "bytes": 161832,
-    "sha256": "6e0b23d8694d80f352ca1ab8ff3a09ad57c06ce1c3f1abdfdb45937d9351f020"
+    "bytes": 162480,
+    "sha256": "2ac95e6ae69facb0523713268a0f17d4aa8d7a0a09e5d27b20aed7f6dfe3a70b"
   },
   {
     "path": "DynamicIsland/DynamicIsland-Bridging-Header.h",
@@ -646,8 +646,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/InlineHUD.swift",
-    "bytes": 19951,
-    "sha256": "79eb52b13c9b87dd93f8b1cb5442708e8552a7f3e04e642954e875ba85b20747"
+    "bytes": 21812,
+    "sha256": "2d470d834133315e09d65ca3f782ea304079cee39a66c5a2c9a0fef51ba75585"
   },
   {
     "path": "DynamicIsland/components/Live activities/LiveActivityModifier.swift",
@@ -666,8 +666,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/SystemEventIndicatorModifier.swift",
-    "bytes": 17907,
-    "sha256": "d99a8aa9b6a89ece59763bbb1741a4238d3dc245f6e96de071d3053bc2c0334b"
+    "bytes": 17591,
+    "sha256": "f7dd0e5b1e8d045b11b18bcc7e44c4451c49caabb3f520c6ff380790e124c1d8"
   },
   {
     "path": "DynamicIsland/components/LockScreen/LockIconAnimationView.swift",
@@ -2276,8 +2276,8 @@
   },
   {
     "path": "DynamicIslandTests/MenuBarClearanceTests.swift",
-    "bytes": 90428,
-    "sha256": "b941f0570bc899d49283a76c51f29c894f64cd87a68d91583293e8886cac8052"
+    "bytes": 91014,
+    "sha256": "fedd17dab13476e310c0ac1dbe70cabe0a01603ae04eea886eca16d8b6052bb6"
   },
   {
     "path": "DynamicIslandTests/NetEaseLyricsTests.swift",
@@ -2407,7 +2407,7 @@
   {
     "path": "Orbit.xcodeproj/project.pbxproj",
     "bytes": 67073,
-    "sha256": "706a07c24558531761ce3220279cf550b9c0d89ba362149db26fbb767e4277f9"
+    "sha256": "37358dba35746820fd6c4d2f6366acefca8381933ca0951e42e241933568ed2f"
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
@@ -2466,8 +2466,8 @@
   },
   {
     "path": "RELEASE_NOTES.md",
-    "bytes": 555,
-    "sha256": "ba9a3fa67d7c78e7847be4e1e3f2ae4fdeff84c39565b1b32704c76a4064ebe9"
+    "bytes": 699,
+    "sha256": "82109d280fc4815d462e31e9e524d1cf4958a9b1e3e2e19144381913aa0f9252"
   },
   {
     "path": "TRADEMARKS",
@@ -2477,7 +2477,7 @@
   {
     "path": "VERSION",
     "bytes": 7,
-    "sha256": "11976a24cc991b7980e5707637e111f849d3cd9daee918b8fc2fecf08a169646"
+    "sha256": "fe1aee0a7991fb573084f24de096a409887570a83ff7f03b73eb4caffc7ed0b9"
   },
   {
     "path": "mediaremote-adapter/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter",

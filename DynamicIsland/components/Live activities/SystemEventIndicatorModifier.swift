@@ -152,8 +152,6 @@ struct SystemEventIndicatorModifier: View {
                     if value == -1, let mode = AirPodsListeningMode.fromHUDSymbol(icon) {
                         AirPodsListeningModeSymbol(mode: mode)
                             .contentTransition(.interpolate)
-                            .frame(width: 20, height: 15)
-                            .foregroundStyle(.white)
                     } else if !icon.isEmpty {
                         Image(systemName: icon)
                             .contentTransition(.interpolate)
@@ -166,12 +164,7 @@ struct SystemEventIndicatorModifier: View {
             switch eventType {
             case .bluetoothAudio:
                 if value == -1, let mode = AirPodsListeningMode.fromHUDSymbol(icon) {
-                    Text(mode.displayName)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .allowsTightening(true)
+                    AirPodsListeningModeLabel(mode: mode)
                 } else if value >= 0 {
                     ProgressSection(value: $value, showPercentages: showProgressPercentages, colorMode: .battery)
                 } else {

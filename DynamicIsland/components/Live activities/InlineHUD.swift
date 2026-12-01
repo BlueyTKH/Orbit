@@ -26,14 +26,80 @@ import Defaults
 
 struct AirPodsListeningModeSymbol: View {
     let mode: AirPodsListeningMode
-    var size: CGFloat = 15
 
     var body: some View {
-        Image(systemName: mode.sfSymbol)
-            .font(.system(size: size, weight: .medium))
+        Image(systemName: mode.activitySymbol)
+            .font(.system(size: 11, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(mode.activityTint)
             .contentTransition(.symbolEffect)
-            .frame(width: size + 2, height: size + 2)
+            .frame(width: 23, height: 18)
+            .background(mode.activityTint.opacity(0.19), in: Capsule())
+            .accessibilityHidden(true)
+    }
+}
+
+struct AirPodsListeningModeLabel: View {
+    let mode: AirPodsListeningMode
+
+    var body: some View {
+        Text(mode.displayName)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .foregroundStyle(mode.activityTint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .allowsTightening(true)
+            .padding(.horizontal, 5)
+            .frame(minHeight: 17)
+            .background(mode.activityTint.opacity(0.11), in: Capsule())
+    }
+}
+
+struct AirPodsListeningModeSignal: View {
+    let mode: AirPodsListeningMode
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(mode.activitySignal.enumerated()), id: \.offset) { index, height in
+                Capsule()
+                    .fill(mode.activityTint.opacity(0.95 - Double(index) * 0.12))
+                    .frame(width: 2, height: height)
+            }
+        }
+        .frame(width: 15, height: 12)
+        .accessibilityHidden(true)
+    }
+}
+
+extension AirPodsListeningMode {
+    var activitySymbol: String {
+        switch self {
+        case .noiseCancellation: "waveform.slash"
+        case .transparency: "waveform.path"
+        case .adaptive: "slider.horizontal.3"
+        case .conversationAwareness: "bubble.left.and.bubble.right.fill"
+        case .off: "power"
+        }
+    }
+
+    var activityTint: Color {
+        switch self {
+        case .noiseCancellation: Color(red: 0.74, green: 0.68, blue: 1)
+        case .transparency: .mint
+        case .adaptive: Color(red: 0.40, green: 0.81, blue: 1)
+        case .conversationAwareness: Color(red: 1, green: 0.77, blue: 0.38)
+        case .off: Color(red: 0.73, green: 0.77, blue: 0.83)
+        }
+    }
+
+    fileprivate var activitySignal: [CGFloat] {
+        switch self {
+        case .noiseCancellation: [11, 7, 4, 2]
+        case .transparency: [4, 9, 9, 4]
+        case .adaptive: [4, 11, 7, 9]
+        case .conversationAwareness: [8, 3, 11, 5]
+        case .off: [2, 2, 2, 2]
+        }
     }
 }
 
@@ -240,7 +306,7 @@ struct InlineHUD: View {
                             if let listeningMode {
                                 AirPodsListeningModeSymbol(mode: listeningMode)
                                     .contentTransition(.interpolate)
-                                    .frame(width: 20, height: 15, alignment: .center)
+                                    .frame(width: 23, height: 18, alignment: .center)
                             } else {
                                 Image(systemName: icon.isEmpty ? "dot.radiowaves.left.and.right" : icon)
                                     .symbolRenderingMode(.hierarchical)
@@ -342,15 +408,9 @@ struct InlineHUD: View {
                         // edge and were clipped behind it — only the short,
                         // trailing-aligned modes (Transparency / Off) stayed
                         // visible. A scaling Text keeps every mode on screen.
-                        Text(listeningMode.displayName)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .truncationMode(.tail)
-                            .allowsTightening(true)
+                        AirPodsListeningModeLabel(mode: listeningMode)
                             .frame(
-                                width: min(max(trailingWidth - 44, 64), listeningModeTextWidth, safeTrailingWidth),
+                                width: max(0, min(max(trailingWidth - 44, 64), listeningModeTextWidth, safeTrailingWidth - 4)),
                                 alignment: .trailing
                             )
                             .frame(maxWidth: .infinity, alignment: .trailing)

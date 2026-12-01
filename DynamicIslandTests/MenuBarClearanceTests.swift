@@ -171,6 +171,7 @@ final class MenuBarClearanceTests: XCTestCase {
     @MainActor
     func testCalibratedCompactIslandRendersWithoutClipping() throws {
         let height = CompactIslandMetrics.idleSize(menuBarHeight: 24).height
+        let listeningModes: [AirPodsListeningMode] = [.noiseCancellation, .transparency, .adaptive, .conversationAwareness, .off]
         let cases = [
             CompactIslandView(symbol: "timer", title: "", trailing: "59:59", tint: .green,
                               ringProgress: 0.4, width: 134, height: height),
@@ -180,7 +181,14 @@ final class MenuBarClearanceTests: XCTestCase {
             CompactIslandView(symbol: "", title: "",
                               systemControl: IslandSystemControl(type: .brightness, value: 1),
                               width: 220, height: 34)
-        ]
+        ] + listeningModes.map { mode in
+            CompactIslandView(symbol: "", title: "", listeningMode: mode, width: 184, height: height)
+        }
+        XCTAssertEqual(Set(listeningModes.map(\.activitySymbol)).count, 5)
+        for mode in listeningModes {
+            XCTAssertNotNil(NSImage(systemSymbolName: mode.activitySymbol, accessibilityDescription: nil))
+            XCTAssertEqual(AirPodsListeningMode.fromHUDSymbol(mode.sfSymbol), mode)
+        }
         for view in cases {
             func render(radius: CGFloat) throws -> NSBitmapImageRep {
                 let renderer = ImageRenderer(content: view.background(.black)
