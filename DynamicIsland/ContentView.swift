@@ -142,6 +142,12 @@ struct ContentView: View {
         CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight)
     }
 
+    private var islandAirPodsConnection: AccessoryConnectionEvent? {
+        guard isIslandMode, vm.notchState == .closed, isBatteryHUDVisibleOnCurrentScreen,
+              let event = batteryModel.activeAccessoryConnection, event.kind == .airPods else { return nil }
+        return event
+    }
+
     var dynamicNotchSize: CGSize {
         if let report = visibleBriefing {
             return report.surface(closed: briefingClosedSize, island: isIslandMode, detailed: briefingDetailed)
@@ -149,6 +155,10 @@ struct ContentView: View {
         let baseSize = getOpenNotchSize(for: vm.screen)
         if isIslandMode && vm.notchState == .closed {
             if isBreakEventVisible { return BreakReminderLayout.islandSize(phase: breakPhase) }
+            if let event = islandAirPodsConnection {
+                return AccessoryConnectionLayout.surface(closed: briefingClosedSize,
+                    style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact, kind: event.kind, island: true)
+            }
             return CGSize(width: islandPresentation.width, height: islandPresentation.height)
         }
         if timerFinishedPresented && enableTimerFeature {
@@ -214,9 +224,9 @@ struct ContentView: View {
             if let kind = batteryModel.activeTemporaryHUDKind {
                 let style = resolvedBatteryNotificationStyle(for: kind)
 
-                if batteryModel.activeAccessoryConnection != nil {
+                if let event = batteryModel.activeAccessoryConnection {
                     return AccessoryConnectionLayout.surface(closed: CGSize(width: vm.closedNotchSize.width,
-                        height: vm.effectiveClosedNotchHeight), style: style)
+                        height: vm.effectiveClosedNotchHeight), style: style, kind: event.kind)
                 }
                 if batteryModel.activeAirPodsBatteryWarning != nil {
                     return AirPodsBatteryWarningLayout.surface(closed: CGSize(width: vm.closedNotchSize.width,
@@ -1355,6 +1365,12 @@ struct ContentView: View {
                   .accessibilityAction(named: Text("Show report details")) { briefingTapped.toggle() }
           } else if isIslandMode && vm.notchState == .closed && isBreakEventVisible {
               BreakReminderIslandView(phase: breakPhase)
+                  .transition(.opacity)
+          } else if let event = islandAirPodsConnection {
+              AccessoryConnectionActivityView(event: event, style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact,
+                  closedNotchWidth: vm.closedNotchSize.width, baseHeight: vm.effectiveClosedNotchHeight,
+                  isDynamicIslandMode: true, topCornerRadius: 0)
+                  .id(batteryModel.activeTemporaryHUDToken)
                   .transition(.opacity)
           } else if isIslandMode && vm.notchState == .closed {
               islandPresentation

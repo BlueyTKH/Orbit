@@ -333,6 +333,16 @@ class BatteryStatusViewModel: ObservableObject {
     }
 
     @MainActor
+    func updateAirPodsConnectionBattery(_ event: AccessoryConnectionEvent) {
+        guard let active = activeAccessoryConnection, active.kind == .airPods, event.kind == .airPods,
+              active.address == event.address, active.connected, event.connected,
+              !isAccessoryConnectionPreview, active != event,
+              coordinator.expandingView.show, coordinator.expandingView.type == .battery else { return }
+        // Preserve the activity identity, reserved window and dismiss deadline.
+        activeAccessoryConnection = event
+    }
+
+    @MainActor
     func dismissAccessoryConnection(address: String? = nil) {
         guard let active = activeAccessoryConnection, address == nil || active.address == address,
               coordinator.expandingView.show, coordinator.expandingView.type == .battery else { return }

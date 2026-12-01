@@ -21,8 +21,8 @@
   },
   {
     "path": "CHANGELOG.md",
-    "bytes": 414,
-    "sha256": "ed7793d916b0508fcfd2ad08734b98d30e88a27060f24f71f961f943557af984"
+    "bytes": 568,
+    "sha256": "9574bff83472abf3c0b171af0a2fc465741c9c16d0a2763c42db1881a0f85c8e"
   },
   {
     "path": "CODE_OF_CONDUCT.md",
@@ -361,8 +361,8 @@
   },
   {
     "path": "DynamicIsland/ContentView.swift",
-    "bytes": 160791,
-    "sha256": "2bad735b018da9c51fef9667e3470f4f9b0d05bcfeef851accb55759f56d056c"
+    "bytes": 161832,
+    "sha256": "6e0b23d8694d80f352ca1ab8ff3a09ad57c06ce1c3f1abdfdb45937d9351f020"
   },
   {
     "path": "DynamicIsland/DynamicIsland-Bridging-Header.h",
@@ -376,8 +376,8 @@
   },
   {
     "path": "DynamicIsland/DynamicIslandApp.swift",
-    "bytes": 80925,
-    "sha256": "3f1a6b035e4403a70e0e2dbab1d10eb98ed13bd47a97384449acbe99fe83bf69"
+    "bytes": 80948,
+    "sha256": "994018fa9552a75dcc6a9204b485e64cfdae5a8bb80727ca503bae111b59ca90"
   },
   {
     "path": "DynamicIsland/DynamicIslandViewCoordinator.swift",
@@ -626,8 +626,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/AccessoryConnectionActivityView.swift",
-    "bytes": 9329,
-    "sha256": "dd2d60ef1ce4a3e9178f9742c1204020c2da47f192ef5c64e4d5c2896929d3dc"
+    "bytes": 11900,
+    "sha256": "c9e33d339111ea467613c73698d7e5e276714fafec38a3993c4b7801134d61ff"
   },
   {
     "path": "DynamicIsland/components/Live activities/DesktopSwitchLiveActivity.swift",
@@ -1516,8 +1516,8 @@
   },
   {
     "path": "DynamicIsland/managers/AccessoryConnectionManager.swift",
-    "bytes": 18481,
-    "sha256": "cca7ae4d94433388a7a1186c80eac845a2d75193f114f74ee722b0fe3327a9fe"
+    "bytes": 18924,
+    "sha256": "2ce73ca742e2bfb87b3659c95d2bf1ef6dcabd479fc598311216298b980ec3c0"
   },
   {
     "path": "DynamicIsland/managers/AirPodsBatteryWarningManager.swift",
@@ -2051,8 +2051,8 @@
   },
   {
     "path": "DynamicIsland/models/AccessoryConnectionEvent.swift",
-    "bytes": 8078,
-    "sha256": "bf6a0bfe538be0b417ecb527a363588bbbe9e3312e54bb8183198ceb44098794"
+    "bytes": 8660,
+    "sha256": "bbf2012fe80a1b0a6c9827e46f96c98d25ad436a5815b777083558d5dd3a890b"
   },
   {
     "path": "DynamicIsland/models/AirPodsBatteryWarning.swift",
@@ -2066,8 +2066,8 @@
   },
   {
     "path": "DynamicIsland/models/BatteryStatusViewModel.swift",
-    "bytes": 24212,
-    "sha256": "03d43f6f2aa177395078ad34972fd394d11aa941382b9d03ad41287297f6505a"
+    "bytes": 24786,
+    "sha256": "2b2c6cd21e2593c85266bd62c063ed51ca1b9daca7d239d7387593ffc2844ab4"
   },
   {
     "path": "DynamicIsland/models/CPUMetrics.swift",
@@ -2276,8 +2276,8 @@
   },
   {
     "path": "DynamicIslandTests/MenuBarClearanceTests.swift",
-    "bytes": 88645,
-    "sha256": "0502cd628f2ec397fd17a012f7c47b3898e7979972d23eff8f3a1d286f3ab314"
+    "bytes": 90428,
+    "sha256": "b941f0570bc899d49283a76c51f29c894f64cd87a68d91583293e8886cac8052"
   },
   {
     "path": "DynamicIslandTests/NetEaseLyricsTests.swift",
@@ -2407,7 +2407,7 @@
   {
     "path": "Orbit.xcodeproj/project.pbxproj",
     "bytes": 67073,
-    "sha256": "f8fb5ed1e58da4e1cae158812bf45912a551fb19e179f842e0bb4ddb28ff35a2"
+    "sha256": "706a07c24558531761ce3220279cf550b9c0d89ba362149db26fbb767e4277f9"
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
@@ -2466,8 +2466,8 @@
   },
   {
     "path": "RELEASE_NOTES.md",
-    "bytes": 401,
-    "sha256": "46f5ce77211fb39f04e8e31d1031400468d7f15a1d30463802978ca220153844"
+    "bytes": 555,
+    "sha256": "ba9a3fa67d7c78e7847be4e1e3f2ae4fdeff84c39565b1b32704c76a4064ebe9"
   },
   {
     "path": "TRADEMARKS",
@@ -2477,7 +2477,7 @@
   {
     "path": "VERSION",
     "bytes": 7,
-    "sha256": "1a59e6ae8d8167c839beca1709e5943c9cd67d4c0fb5b7ed096423f6b74fd772"
+    "sha256": "11976a24cc991b7980e5707637e111f849d3cd9daee918b8fc2fecf08a169646"
   },
   {
     "path": "mediaremote-adapter/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter",

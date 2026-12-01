@@ -618,9 +618,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     lowWarningOverride: batteryModel.activeTemporaryHUDStyleOverride,
                     lowDefault: Defaults[.lowBatteryHUDStyle], fullDefault: Defaults[.fullBatteryHUDStyle])
 
-                if batteryModel.activeAccessoryConnection != nil {
+                if let event = batteryModel.activeAccessoryConnection {
                     return addShadowPadding(to: AccessoryConnectionLayout.surface(
-                        closed: CGSize(width: closedNotchWidth, height: closedNotchHeight), style: style))
+                        closed: CGSize(width: closedNotchWidth, height: closedNotchHeight), style: style, kind: event.kind))
                 }
                 if batteryModel.activeAirPodsBatteryWarning != nil {
                     return addShadowPadding(to: AirPodsBatteryWarningLayout.surface(

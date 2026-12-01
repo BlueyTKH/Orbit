@@ -129,11 +129,15 @@ final class AccessoryConnectionManager: NSObject, ObservableObject {
         return .resolve(symbol: device.deviceType.sfSymbol, name: device.name)
     }
     private func rememberAirPods() {
+        let readings = BluetoothAudioManager.shared.airPodsBatteryReadings()
         for device in BluetoothAudioManager.shared.connectedDevices where device.deviceType.isAirPods {
             let old = knownAirPods[device.address]
             let event = AccessoryConnectionEvent(address: device.address, name: device.name, symbol: device.deviceType.sfSymbol,
-                kind: .airPods, connected: true, left: old?.left, right: old?.right, main: old?.main, artworkModel: artworkModel(device))
-            knownAirPods[device.address] = event.updating(BluetoothAudioManager.shared.airPodsBatteryReadings().first { $0.address == device.address })
+                kind: .airPods, connected: true, left: old?.left, right: old?.right, main: device.batteryLevel ?? old?.main,
+                artworkModel: artworkModel(device))
+            let updated = event.updating(readings.first { $0.address == device.address })
+            knownAirPods[device.address] = updated
+            BatteryStatusViewModel.shared.updateAirPodsConnectionBattery(updated)
         }
     }
     func airPodsConnected(_ device: BluetoothAudioDevice) {
@@ -169,6 +173,11 @@ final class AccessoryConnectionManager: NSObject, ObservableObject {
     }
     private func tick() {
         guard awake else { return }
+        let expansion = DynamicIslandViewCoordinator.shared.expandingView
+        if expansion.show, expansion.type == .battery,
+           BatteryStatusViewModel.shared.activeAccessoryConnection?.kind == .airPods {
+            rememberAirPods()
+        }
         if Defaults[.showMouseConnections] {
             if Date().timeIntervalSince(lastMousePoll) >= 1 { lastMousePoll = Date(); pollMice() }
             let awaitingBattery = mouseBatteryRetryUntil.values.contains { $0 > Date() }

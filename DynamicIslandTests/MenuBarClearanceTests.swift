@@ -680,11 +680,39 @@ final class MenuBarClearanceTests: XCTestCase {
         let closed = CGSize(width: 179, height: 32)
         XCTAssertEqual(AccessoryConnectionLayout.surface(closed: closed, style: .compact), CGSize(width: 435, height: 32))
         XCTAssertEqual(AccessoryConnectionLayout.surface(closed: closed, style: .standard), CGSize(width: 369, height: 120))
+        XCTAssertEqual(AccessoryConnectionLayout.surface(closed: closed, style: .standard, kind: .airPods),
+                       CGSize(width: 270, height: 80))
+        XCTAssertEqual(AccessoryConnectionLayout.surface(closed: closed, style: .standard, kind: .airPods, island: true),
+                       CGSize(width: 250, height: 48))
         for style in [BatteryNotificationStyle.compact, .standard] {
             let surface = AccessoryConnectionLayout.surface(closed: closed, style: style)
             let canvas = BatteryPreviewLayout.canvas(surface: surface, opened: CGSize(width: 640, height: 200))
             XCTAssertGreaterThanOrEqual(canvas.width, surface.width)
             XCTAssertGreaterThanOrEqual(canvas.height, surface.height)
+        }
+    }
+
+    @MainActor
+    func testExpandedAirPodsCardKeepsItsSizeWhenBatteryArrives() throws {
+        var event = AccessoryConnectionEvent(address: "test-airpods", name: "Long AirPods Pro Name",
+            symbol: "airpods.pro", kind: .airPods, connected: true)
+        let left = AirPodsBatteryReading(address: event.address, name: event.name, symbol: event.symbol,
+            left: 100, observedAt: Date())
+        let right = AirPodsBatteryReading(address: event.address, name: event.name, symbol: event.symbol,
+            right: 87, observedAt: Date())
+        let pending = event
+        event = event.updating(left).updating(right)
+        XCTAssertEqual(event.detail, "Left 100%  ·  Right 87%")
+        for island in [false, true] {
+            let closed = island ? CGSize(width: 96, height: 25) : CGSize(width: 179, height: 32)
+            let expected = AccessoryConnectionLayout.surface(closed: closed, style: .standard, kind: .airPods, island: island)
+            for snapshot in [pending, event] {
+                let renderer = ImageRenderer(content: AccessoryConnectionActivityView(event: snapshot,
+                    style: .standard, closedNotchWidth: closed.width, baseHeight: closed.height,
+                    isDynamicIslandMode: island, topCornerRadius: 7).background(.black))
+                let image = try XCTUnwrap(renderer.nsImage)
+                XCTAssertEqual(image.size, expected)
+            }
         }
     }
 

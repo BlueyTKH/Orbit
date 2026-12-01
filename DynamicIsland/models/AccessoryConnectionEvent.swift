@@ -23,7 +23,9 @@ struct AccessoryConnectionEvent: Equatable {
     func updating(_ reading: AirPodsBatteryReading?) -> Self {
         guard let reading, reading.address == address else { return self }
         var result = self
-        result.left = reading.left; result.right = reading.right; result.main = reading.main
+        result.left = reading.left ?? left
+        result.right = reading.right ?? right
+        result.main = reading.main ?? main
         return result
     }
     static let airPodsPreview = Self(address: "preview-airpods", name: "AirPods Pro", symbol: "airpods.pro",
@@ -36,9 +38,21 @@ enum AccessoryConnectionLayout {
     static let wingWidth: CGFloat = 108
     static let outerPadding: CGFloat = 20
     static let cameraClearance: CGFloat = 8
-    static func surface(closed: CGSize, style: BatteryNotificationStyle) -> CGSize {
-        CGSize(width: closed.width + (style == .compact ? 2 * (wingWidth + outerPadding) : 190),
-               height: closed.height + (style == .compact ? 0 : 88))
+    static let airPodsDetailHeight: CGFloat = 48
+
+    static func surface(closed: CGSize, style: BatteryNotificationStyle, kind: AccessoryKind = .mouse,
+                        island: Bool = false) -> CGSize {
+        if kind == .airPods {
+            if island {
+                return style == .compact ? CGSize(width: 210, height: max(28, closed.height))
+                    : CGSize(width: 250, height: airPodsDetailHeight)
+            }
+            if style == .standard {
+                return CGSize(width: max(270, closed.width + 82), height: closed.height + airPodsDetailHeight)
+            }
+        }
+        return CGSize(width: closed.width + (style == .compact ? 2 * (wingWidth + outerPadding) : 190),
+                      height: closed.height + (style == .compact ? 0 : 88))
     }
 }
 
