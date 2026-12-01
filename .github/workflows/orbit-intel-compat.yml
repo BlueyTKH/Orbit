@@ -18,6 +18,13 @@ jobs:
           test "$(uname -m)" = x86_64
           sw_vers
           xcodebuild -version
+      - name: Prepare Metal compiler
+        run: |
+          for attempt in 1 2 3; do
+            if xcodebuild -downloadComponent MetalToolchain; then exit 0; fi
+            sleep 8
+          done
+          exit 1
       - name: Test Orbit on Intel
         run: >-
           xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug
