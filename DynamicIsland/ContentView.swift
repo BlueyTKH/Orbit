@@ -992,23 +992,24 @@ struct ContentView: View {
     }
 
     private var rootCanvasSize: CGSize {
+        let opened = getOpenNotchSize(for: vm.screen)
         if visibleBriefing != nil {
-            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: opened)
         }
         if batteryModel.previewCanvasActive || batteryModel.accessoryCanvasActive {
-            return BatteryPreviewLayout.canvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return BatteryPreviewLayout.canvas(surface: dynamicNotchSize, opened: opened)
         }
         if (enableTimerFeature && (timerManager.isTimerActive || timerFinishedPresented))
             || (enableScreenRecordingDetection && showRecordingIndicator && recordingManager.isRecording) {
             // Keep the outer proposal steady while the existing shell spring
             // changes the visible recording HUD into the normal open content.
-            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: opened)
         }
         guard breakTransitionActive else { return dynamicNotchSize }
         // Keep the SwiftUI coordinate space stable too. A fading child retains
         // its old local position when a constrained root suddenly widens.
-        return CGSize(width: max(openNotchSize.width, dynamicNotchSize.width),
-                      height: max(openNotchSize.height, dynamicNotchSize.height))
+        return CGSize(width: max(opened.width, dynamicNotchSize.width),
+                      height: max(opened.height, dynamicNotchSize.height))
     }
 
     private var rootBodyView: some View {
@@ -1393,7 +1394,7 @@ struct ContentView: View {
                   .frame(width: vm.notchState == .closed ? BreakReminderLayout.size(
                       phase: breakPhase, isOpen: false,
                       closedSize: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight),
-                      openSize: openNotchSize).width : nil)
+                      openSize: getOpenNotchSize(for: vm.screen)).width : nil)
                   .transition(.opacity)
           } else {
           VStack(alignment: .leading) {

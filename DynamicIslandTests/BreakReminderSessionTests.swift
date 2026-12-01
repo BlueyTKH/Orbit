@@ -1,7 +1,15 @@
 import XCTest
+import SwiftUI
 @testable import NotchFlow
 
 final class BreakReminderSessionTests: XCTestCase {
+    @MainActor
+    func testRestLabelLeavesRoomOnBothSidesOfPhysicalNotchWing() throws {
+        let renderer = ImageRenderer(content: BreakRestLabel())
+        let label = try XCTUnwrap(renderer.nsImage)
+        XCTAssertLessThanOrEqual(label.size.width, BreakReminderLayout.restingWingWidth - 18)
+    }
+
     private let start = Date(timeIntervalSince1970: 1000)
 
     func testUnansweredInvitationExpiresSilentlyWithoutStartingRest() {

@@ -11,8 +11,8 @@
   },
   {
     "path": ".github/workflows/ci.yml",
-    "bytes": 1515,
-    "sha256": "ef2c3e71e6892c4c5bc4654c875f9d5852a29cdd340dad06e3859589fe5e539c"
+    "bytes": 1961,
+    "sha256": "ae80fa6c65a1d05375db41274342e99901e8d11d309c54b3c224af3e374051c8"
   },
   {
     "path": ".gitignore",
@@ -21,8 +21,8 @@
   },
   {
     "path": "CHANGELOG.md",
-    "bytes": 712,
-    "sha256": "00c8ef93aaaadb9fe248929c213d38a8e016450d9d0740ad770e38ac5b22a83c"
+    "bytes": 817,
+    "sha256": "ec22a96dd1db57dd65f399f2c3983ed4fff5b6951b33af7dc8a17b361b94dcf6"
   },
   {
     "path": "CODE_OF_CONDUCT.md",
@@ -361,8 +361,8 @@
   },
   {
     "path": "DynamicIsland/ContentView.swift",
-    "bytes": 162480,
-    "sha256": "2ac95e6ae69facb0523713268a0f17d4aa8d7a0a09e5d27b20aed7f6dfe3a70b"
+    "bytes": 162518,
+    "sha256": "6d1ff17b549357bbb185eaa7782212fd4a3dfd0212be7e9333138878210ca5d1"
   },
   {
     "path": "DynamicIsland/DynamicIsland-Bridging-Header.h",
@@ -1571,8 +1571,8 @@
   },
   {
     "path": "DynamicIsland/managers/BreakReminderManager.swift",
-    "bytes": 22193,
-    "sha256": "4c390ac80255cc511a96b53064141f39ed4ee500e52f11abe5a9a41756950275"
+    "bytes": 22557,
+    "sha256": "d48501d08a27ff30f4a435662d8d3d8c65ca5f995b3a3f1d9405978898962422"
   },
   {
     "path": "DynamicIsland/managers/CaffeinateManager.swift",
@@ -2221,8 +2221,8 @@
   },
   {
     "path": "DynamicIslandTests/BreakReminderSessionTests.swift",
-    "bytes": 5747,
-    "sha256": "8c865c7b8a0f4c3afed1a89ab49b66f35c18555a54319272b5ecdeb3e084bd26"
+    "bytes": 6068,
+    "sha256": "60fd946fb434f755699506d8dacdb8b1fd25b1e02ad94908ea6ea28de14d7c3c"
   },
   {
     "path": "DynamicIslandTests/CaffeinateManagerTests.swift",
@@ -2406,8 +2406,8 @@
   },
   {
     "path": "Orbit.xcodeproj/project.pbxproj",
-    "bytes": 67073,
-    "sha256": "37358dba35746820fd6c4d2f6366acefca8381933ca0951e42e241933568ed2f"
+    "bytes": 67111,
+    "sha256": "a361065c47079af1de08bc213fde0d3d39342dac3ac78f9fd5689b0a0bc5b824"
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
@@ -2461,13 +2461,13 @@
   },
   {
     "path": "README.md",
-    "bytes": 5675,
-    "sha256": "efe101ceb17630b9dba1034670080f5f7f64ac95f3ff646f4eecf5a36f94019b"
+    "bytes": 6090,
+    "sha256": "2b724a55acd031e893734efbb5a6ebc4feee75fbcc97c8f8d3b5cfcf844c9a87"
   },
   {
     "path": "RELEASE_NOTES.md",
-    "bytes": 699,
-    "sha256": "82109d280fc4815d462e31e9e524d1cf4958a9b1e3e2e19144381913aa0f9252"
+    "bytes": 804,
+    "sha256": "83355ef6bbd79ce39a81006e1614b9ed5ebdae840f17776beafc58456559a26d"
   },
   {
     "path": "TRADEMARKS",
@@ -2477,7 +2477,7 @@
   {
     "path": "VERSION",
     "bytes": 7,
-    "sha256": "fe1aee0a7991fb573084f24de096a409887570a83ff7f03b73eb4caffc7ed0b9"
+    "sha256": "4be81e8be837feae319a9f87e070bc2cb4758612bdf878fdb2c05797a816e06d"
   },
   {
     "path": "mediaremote-adapter/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter",
@@ -2555,9 +2555,19 @@
     "sha256": "6b758ebec6adad8477f51f145e3804c421f6a311787115e4c7ed859436127b4c"
   },
   {
+    "path": "scripts/package_apple_silicon_release.sh",
+    "bytes": 3067,
+    "sha256": "b8e3306bc7a5e34389fa0551298acdbf02333056a5fdd346c3a5d4f0dae9641a"
+  },
+  {
     "path": "scripts/qa/check-island-clipping.swift",
     "bytes": 1222,
     "sha256": "abe66c4e3144cd719a0fb912067cd1c33bfd4e790b7e5e50a9053e42ae25b7cd"
+  },
+  {
+    "path": "scripts/qa/check_apple_silicon_bundle.sh",
+    "bytes": 546,
+    "sha256": "0a36af78713f4f64358f381c8bcccc87f6e5114f20a861c8b3098088fdef83ef"
   },
   {
     "path": "scripts/qa/check_compact_island.py",

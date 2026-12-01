@@ -223,7 +223,9 @@ struct BreakReminderNotchView: View {
                     if phase == .completed {
                         Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                     } else {
-                        Label("Rest", systemImage: "eye")
+                        BreakRestLabel()
+                            .padding(.horizontal, 9)
+                            .offset(x: 5)
                     }
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -375,6 +377,20 @@ private struct BreakReminderActions: View {
     }
 }
 
+struct BreakRestLabel: View {
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "eye")
+                .font(.system(size: 10, weight: .semibold))
+                .accessibilityHidden(true)
+            Text("Rest")
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.mint)
+        .fixedSize()
+    }
+}
+
 private struct BreakCountdownChip: View {
     @ObservedObject var reminder: BreakReminderManager
 
@@ -431,16 +447,14 @@ struct BreakReminderIslandView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Break complete, dismiss")
             } else {
-                HStack(spacing: 8) {
-                    Label("Rest", systemImage: "eye")
-                        .foregroundStyle(.mint)
-                    Spacer()
+                HStack(spacing: 6) {
+                    BreakRestLabel()
+                    Spacer(minLength: 0)
                     BreakCountdownChip(reminder: reminder)
                 }
-                .font(.system(size: 11, weight: .semibold))
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, phase == .resting ? 16 : 12)
         .frame(width: size.width, height: size.height)
     }
 }

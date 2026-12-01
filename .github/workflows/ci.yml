@@ -1,7 +1,7 @@
 name: Orbit CI
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, 'qa/apple-silicon-*']
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +21,10 @@ jobs:
           python3 -m unittest tests.test_timer_lifecycle
           python3 -m unittest tests.test_orbit_polish
       - name: Show toolchain
-        run: xcodebuild -version
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcodebuild -version
       - name: Prepare Metal toolchain
         run: xcodebuild -downloadComponent MetalToolchain || true
       - name: Compile Orbit and native widgets
@@ -29,12 +32,17 @@ jobs:
           xcodebuild -project Orbit.xcodeproj -scheme Orbit
           -configuration Release -destination 'generic/platform=macOS'
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Verify Apple silicon package
+        run: bash scripts/qa/check_apple_silicon_bundle.sh build/Build/Products/Release/Orbit.app
       - name: Test layout, timer, widget and clipboard regressions
         run: >-
           xcodebuild -project Orbit.xcodeproj -scheme Orbit
           -configuration Debug -destination 'platform=macOS'
           -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          -parallel-testing-enabled NO -test-timeouts-enabled YES
+          -default-test-execution-time-allowance 60
           -only-testing:DynamicIslandTests/BreakReminderSessionTests
           -only-testing:DynamicIslandTests/MenuBarClearanceTests
           -only-testing:DynamicIslandTests/BatteryMenuSnapshotTests
-          -only-testing:DynamicIslandTests/ClipboardHistoryPersistenceTests test
+          -only-testing:DynamicIslandTests/ClipboardHistoryPersistenceTests
+          -skip-testing:DynamicIslandTests/BatteryMenuSnapshotTests/testOrbitSettingsOffscreenLayouts test

@@ -3,6 +3,8 @@
 
 Orbit brings your devices, battery information, media and everyday controls together around the Mac’s notch, menu bar and desktop. Formerly NotchFlow, it retains its existing features and adds native battery widgets and refreshed Settings.
 
+Orbit 3.0.23 and later target Macs with Apple silicon (M-series). The main app requires macOS 14.6 or later. The bundled Now Playing adapter requires macOS 15 or later.
+
 ## Orbit 3.0 — Public
 
 - **Battery menu:** coloured percentage icon, charging indicator inside the battery, power input and draw, health, cycles and history.
@@ -39,6 +41,8 @@ xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Release \
 Unsigned compilation does not provision runnable widgets. For your own signed build, set your development team and matching team-prefixed app group in the main app/widget entitlements and `OrbitShared/OrbitBatterySnapshot.swift`. Use the separate development entitlements for Debug. Never commit signing keys or service credentials.
 
 The local signing script requires a certificate identity argument and preserves the app’s existing permissions. General-download signing/notarization must be completed before presenting a binary as a notarized public installer. Source availability and the in-app Public release label do not imply notarization.
+
+For distribution outside the App Store, `scripts/package_apple_silicon_release.sh` signs the app and disk image with a Developer ID Application identity, submits the image using a Keychain notarization profile, and verifies the stapled ticket.
 
 ## Measurement limits
 
