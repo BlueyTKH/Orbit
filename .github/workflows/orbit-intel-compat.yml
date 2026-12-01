@@ -1,0 +1,31 @@
+name: Orbit 3.0.22 Intel compatibility
+on:
+  push:
+    branches: ['qa/orbit-3.0.22-intel']
+permissions:
+  contents: read
+jobs:
+  intel:
+    runs-on: macos-26-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd6e5771039278fb8d648d0d5f07b1d2d2a4a53f8'
+          persist-credentials: false
+      - name: Verify Intel environment
+        run: |
+          test "$(uname -m)" = x86_64
+          sw_vers
+          xcodebuild -version
+      - name: Test Orbit on Intel
+        run: >-
+          xcodebuild -project Orbit.xcodeproj -scheme Orbit -configuration Debug
+          -destination 'platform=macOS,arch=x86_64' -derivedDataPath build
+          ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+          -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 60
+          -only-testing:DynamicIslandTests/BreakReminderSessionTests
+          -only-testing:DynamicIslandTests/BatteryMenuSnapshotTests/testHardwarePowerUsesSignedBatteryDataAndRetainsRegistryFallback
+          -only-testing:DynamicIslandTests/MenuBarClearanceTests/testCompactIslandDoesNotInheritCameraLaneAndKeepsTopAnchor
+          -only-testing:DynamicIslandTests/MenuBarClearanceTests/testAccessoryHUDSizesStayCameraSafeInsidePreviewCanvas
+          test
