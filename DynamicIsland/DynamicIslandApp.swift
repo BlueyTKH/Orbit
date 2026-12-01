@@ -507,7 +507,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else { return }
         for (screen, panel) in entries {
             let target = adjustedSizeForScreen(size, screen: screen)
-            let ordinaryCanvas = adjustedSizeForScreen(addShadowPadding(to: openNotchSize), screen: screen)
+            let ordinaryCanvas = adjustedSizeForScreen(addShadowPadding(to: getOpenNotchSize(for: screen.localizedName)), screen: screen)
             let envelope = CGSize(width: max(panel.frame.width, target.width, ordinaryCanvas.width),
                                   height: max(panel.frame.height, target.height, ordinaryCanvas.height))
             resizeWindow(panel, on: screen, to: envelope, animated: false)

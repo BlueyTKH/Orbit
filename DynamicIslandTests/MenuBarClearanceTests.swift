@@ -709,19 +709,122 @@ final class MenuBarClearanceTests: XCTestCase {
         let right = AirPodsBatteryReading(address: event.address, name: event.name, symbol: event.symbol,
             right: 87, observedAt: Date())
         let pending = event
-        event = event.updating(left).updating(right)
+        let partial = event.updating(left)
+        event = partial.updating(right)
         XCTAssertEqual(event.detail, "Left 100%  ·  Right 87%")
         for island in [false, true] {
             let closed = island ? CGSize(width: 96, height: 25) : CGSize(width: 179, height: 32)
-            let expected = AccessoryConnectionLayout.surface(closed: closed, style: .standard, kind: .airPods, island: island)
-            for snapshot in [pending, event] {
-                let renderer = ImageRenderer(content: AccessoryConnectionActivityView(event: snapshot,
-                    style: .standard, closedNotchWidth: closed.width, baseHeight: closed.height,
-                    isDynamicIslandMode: island, topCornerRadius: 7).background(.black))
+            for style in [BatteryNotificationStyle.compact, .standard] {
+                let expected = AccessoryConnectionLayout.surface(closed: closed, style: style, kind: .airPods, island: island)
+                for snapshot in [pending, partial, event] {
+                    let renderer = ImageRenderer(content: AccessoryConnectionActivityView(event: snapshot,
+                        style: style, closedNotchWidth: closed.width, baseHeight: closed.height,
+                        isDynamicIslandMode: island, topCornerRadius: 7).background(.black))
+                    let image = try XCTUnwrap(renderer.nsImage)
+                    XCTAssertEqual(image.size, expected)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testLateAirPodsBatteryUpdatesTheExistingActivity() async throws {
+        let previousSetting = UserDefaults.standard.object(forKey: "enableSystemHUD")
+        Defaults[.enableSystemHUD] = true
+        let model = BatteryStatusViewModel.shared
+        let coordinator = DynamicIslandViewCoordinator.shared
+        let previousExpansion = coordinator.expandingView
+        let address = "test-airpods-late"
+        defer {
+            model.dismissAccessoryConnection(address: address)
+            coordinator.expandingView = previousExpansion
+            if let previousSetting { UserDefaults.standard.set(previousSetting, forKey: "enableSystemHUD") }
+            else { UserDefaults.standard.removeObject(forKey: "enableSystemHUD") }
+        }
+        let event = AccessoryConnectionEvent(address: address, name: "AirPods", symbol: "airpods.pro",
+            kind: .airPods, connected: true)
+        model.presentAccessoryConnection(event, style: .standard, duration: 3)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(coordinator.expandingView.show)
+        XCTAssertEqual(model.activeAccessoryConnection, event)
+        let identity = model.activeTemporaryHUDToken
+        let originalDuration = coordinator.expandingView.autoHideDuration
+        var updated = event
+        updated.left = 100
+        model.updateAirPodsConnectionBattery(updated)
+        XCTAssertEqual(model.activeAccessoryConnection?.left, 100)
+        updated.right = 87
+        model.updateAirPodsConnectionBattery(updated)
+        XCTAssertEqual(model.activeAccessoryConnection?.right, 87)
+        XCTAssertEqual(model.activeTemporaryHUDToken, identity)
+        XCTAssertEqual(coordinator.expandingView.autoHideDuration, originalDuration)
+        XCTAssertTrue(model.accessoryCanvasActive)
+    }
+
+    @MainActor
+    func testFinishedTimerWhileRecordingFitsBothSurfacesAndKeepsTopAnchor() throws {
+        let screen = CGRect(x: -1024, y: 96, width: 1024, height: 768)
+        for (island, closed) in [(false, CGSize(width: 179, height: 32)), (true, CGSize(width: 96, height: 23))] {
+            let expected = TimerFinishedPopup.size(closed: closed, island: island)
+            let panel = CGSize(width: 620, height: 230)
+            let topInset: CGFloat = island ? 1 : 0
+            for recording in [true, false] {
+                let renderer = ImageRenderer(content: TimerFinishedPopup(closedSize: closed, island: island,
+                    recording: recording, timerName: "A long timer name for the layout check", onStop: {}).background(.black))
                 let image = try XCTUnwrap(renderer.nsImage)
                 XCTAssertEqual(image.size, expected)
             }
+            let alert = ClosedSurfaceHoverGeometry.frame(screenFrame: screen, fallbackSize: closed,
+                renderedSize: expected, topInset: topInset)
+            let recording = ClosedSurfaceHoverGeometry.frame(screenFrame: screen, fallbackSize: closed,
+                renderedSize: CGSize(width: island ? 112 : 275, height: closed.height), topInset: topInset)
+            XCTAssertEqual(alert.maxY, recording.maxY)
+            XCTAssertEqual(alert.midX, recording.midX)
+            XCTAssertEqual(recordingTransitionCanvas(surface: expected, opened: panel), panel)
         }
+    }
+
+    @MainActor
+    func testTimerFinishesAndClearsWhileRecordingAcrossConnectedDisplays() async throws {
+        let screens = NSScreen.screens
+        guard screens.contains(where: { $0.safeAreaInsets.top > 0 }),
+              screens.contains(where: { $0.safeAreaInsets.top == 0 }) else {
+            throw XCTSkip("Connect a notchless display to exercise the real screen dimensions")
+        }
+        let recording = ScreenRecordingManager.shared
+        let startedRecording = recording.isRecording
+        let timer = TimerManager.shared
+        guard !timer.isTimerActive else { throw XCTSkip("Preserve the existing timer") }
+        recording.isRecording = true
+        defer {
+            if timer.isTimerActive { timer.stopTimer() }
+            recording.isRecording = startedRecording
+        }
+        timer.startTimer(duration: 1, name: "Handoff test")
+        let deadline = ContinuousClock().now + .seconds(4)
+        while !timer.isFinished && ContinuousClock().now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertTrue(timer.isFinished)
+        for screen in screens {
+            let island = screen.safeAreaInsets.top == 0
+            let barHeight = screen.frame.maxY - screen.visibleFrame.maxY
+            let closed = island ? CompactIslandMetrics.idleSize(menuBarHeight: barHeight)
+                : CGSize(width: PhysicalNotchLayout.measuredWidth(for: screen) ?? 179, height: screen.safeAreaInsets.top)
+            let inset = island ? CompactIslandMetrics.topInset(menuBarHeight: barHeight, gap: 0) : 0
+            let size = TimerFinishedPopup.size(closed: closed, island: island)
+            let finished = ClosedSurfaceHoverGeometry.frame(screenFrame: screen.frame, fallbackSize: closed,
+                renderedSize: size, topInset: inset)
+            let resting = ClosedSurfaceHoverGeometry.frame(screenFrame: screen.frame, fallbackSize: closed,
+                renderedSize: closed, topInset: inset)
+            XCTAssertEqual(finished.maxY, resting.maxY)
+            XCTAssertEqual(finished.midX, resting.midX)
+            XCTAssertTrue(screen.frame.contains(finished))
+        }
+        timer.stopTimer()
+        XCTAssertFalse(timer.isTimerActive)
+        XCTAssertFalse(timer.isFinished)
+        XCTAssertTrue(recording.isRecording)
     }
 
     func testRealExpandedBatteryCanvasContainsTheEntireFullAndLowCard() {

@@ -361,8 +361,8 @@
   },
   {
     "path": "DynamicIsland/ContentView.swift",
-    "bytes": 162518,
-    "sha256": "6d1ff17b549357bbb185eaa7782212fd4a3dfd0212be7e9333138878210ca5d1"
+    "bytes": 162645,
+    "sha256": "87564d483f4535319ef6d7d889300fe913ece307b25a7d88cda04c81206c49e9"
   },
   {
     "path": "DynamicIsland/DynamicIsland-Bridging-Header.h",
@@ -376,8 +376,8 @@
   },
   {
     "path": "DynamicIsland/DynamicIslandApp.swift",
-    "bytes": 80948,
-    "sha256": "994018fa9552a75dcc6a9204b485e64cfdae5a8bb80727ca503bae111b59ca90"
+    "bytes": 80978,
+    "sha256": "49a29392ac59b09481060899185ea196366cc1e4ce15a0320eea0aa0ccf443c8"
   },
   {
     "path": "DynamicIsland/DynamicIslandViewCoordinator.swift",
@@ -626,8 +626,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/AccessoryConnectionActivityView.swift",
-    "bytes": 11900,
-    "sha256": "c9e33d339111ea467613c73698d7e5e276714fafec38a3993c4b7801134d61ff"
+    "bytes": 12044,
+    "sha256": "60443ab5391eb6c998463ffa54f0fd2c7b1fa0aa6912117fcb133a0fd1965a07"
   },
   {
     "path": "DynamicIsland/components/Live activities/DesktopSwitchLiveActivity.swift",
@@ -1276,8 +1276,8 @@
   },
   {
     "path": "DynamicIsland/components/Timer/TimerLiveActivity.swift",
-    "bytes": 17647,
-    "sha256": "c7e8f550685c3dea396e29fb6e73c9a6f93f68e787b8468b94d5719f9a843027"
+    "bytes": 18301,
+    "sha256": "5c268d262cd4ebca213f127d6208e1dc29fa66fab6643863d92cd02587bfb369"
   },
   {
     "path": "DynamicIsland/components/Timer/TimerPopover.swift",
@@ -2276,8 +2276,8 @@
   },
   {
     "path": "DynamicIslandTests/MenuBarClearanceTests.swift",
-    "bytes": 91014,
-    "sha256": "fedd17dab13476e310c0ac1dbe70cabe0a01603ae04eea886eca16d8b6052bb6"
+    "bytes": 96792,
+    "sha256": "4251cbcfcda0b4d929a9140ee78e952221a0c41ccdb37360b640b7097b9d3956"
   },
   {
     "path": "DynamicIslandTests/NetEaseLyricsTests.swift",
@@ -2407,7 +2407,7 @@
   {
     "path": "Orbit.xcodeproj/project.pbxproj",
     "bytes": 67111,
-    "sha256": "a361065c47079af1de08bc213fde0d3d39342dac3ac78f9fd5689b0a0bc5b824"
+    "sha256": "16fbaf4b82aa02e2712c716a963d0947245951acb4df16e6450d191e66644920"
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/contents.xcworkspacedata",

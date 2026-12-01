@@ -42,10 +42,10 @@ struct AccessoryConnectionActivityView: View {
                     Group {
                         if !event.connected {
                             Text("AirPods").font(.system(size: 12, weight: .semibold, design: .rounded))
-                        } else if event.left != nil || event.right != nil {
+                        } else if event.kind == .airPods && (event.left != nil || event.right != nil || event.main == nil) {
                             VStack(alignment: .trailing, spacing: 1) {
-                                if let left = event.left { Text("L  \(left)%") }
-                                if let right = event.right { Text("R  \(right)%") }
+                                Text("L  " + (event.left.map { "\($0)%" } ?? "—"))
+                                Text("R  " + (event.right.map { "\($0)%" } ?? "—"))
                             }
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
                         } else if let main = event.main {
@@ -127,24 +127,24 @@ struct AccessoryConnectionActivityView: View {
                 Text("Last seen").font(.system(size: 8)).foregroundStyle(.secondary)
             }
             HStack(spacing: 4) {
-                if event.left != nil || event.right != nil {
-                    chargeChip("L", level: event.left)
-                    chargeChip("R", level: event.right)
+                if event.left != nil || event.right != nil || (event.main == nil && event.artworkModel != .max) {
+                    chargeChip("L", level: event.left, width: 48)
+                    chargeChip("R", level: event.right, width: 48)
                 } else {
-                    chargeChip("Battery", level: event.main)
+                    chargeChip("Battery", level: event.main, width: 100)
                 }
             }
         }
     }
 
-    private func chargeChip(_ label: String, level: Int?) -> some View {
+    private func chargeChip(_ label: String, level: Int?, width: CGFloat) -> some View {
         HStack(spacing: 3) {
             Text(label).foregroundStyle(.white.opacity(0.65))
             Text(level.map { "\($0)%" } ?? "—").monospacedDigit().foregroundStyle(.white)
         }
         .font(.system(size: 10, weight: .medium))
         .fixedSize()
-        .padding(.horizontal, 5).padding(.vertical, 3)
+        .frame(width: width, height: 18)
         .background(.white.opacity(0.10), in: Capsule())
     }
     @ViewBuilder

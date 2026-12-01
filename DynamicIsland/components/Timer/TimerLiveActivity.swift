@@ -436,36 +436,49 @@ struct TimerLiveActivity: View {
 
 struct TimerFinishedPopup: View {
     let closedSize: CGSize
-    @ObservedObject private var manager = TimerManager.shared
+    let island: Bool
+    let recording: Bool
+    let timerName: String
+    let onStop: () -> Void
 
-    static func size(closed: CGSize) -> CGSize {
-        CGSize(width: max(closed.width + 160, 340), height: closed.height + 68)
+    static func size(closed: CGSize, island: Bool = false) -> CGSize {
+        island ? CGSize(width: 196, height: max(28, closed.height))
+            : CGSize(width: max(closed.width + 160, 340), height: closed.height + 68)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: closedSize.height)
-            HStack(spacing: 10) {
+            if !island { Color.clear.frame(height: closedSize.height) }
+            HStack(spacing: island ? 7 : 10) {
                 Image(systemName: "timer").foregroundStyle(.orange)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.system(size: island ? 12 : 20, weight: .medium))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Timer finished").font(.system(size: 13, weight: .semibold, design: .rounded))
-                    Text(manager.timerName).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    Text("Timer finished").font(.system(size: island ? 11 : 13, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                    if !island {
+                        Text(timerName).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
-                Spacer(minLength: 8)
-                Button { manager.stopTimer() } label: {
-                    Text("Stop").font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .frame(width: 56, height: 28)
+                Spacer(minLength: 4)
+                if recording {
+                    Circle().fill(.red).frame(width: 6, height: 6)
+                        .accessibilityLabel("Screen recording")
+                }
+                Button(action: onStop) {
+                    Text("Stop").font(.system(size: island ? 10 : 12, weight: .semibold, design: .rounded))
+                        .frame(width: island ? 35 : 56, height: island ? 18 : 28)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .background(.white.opacity(0.14), in: Capsule())
                 .accessibilityLabel("Stop finished timer")
             }
-            .padding(.horizontal, 24)
-            .frame(height: 68)
+            .padding(.horizontal, island ? 11 : 24)
+            .frame(height: island ? Self.size(closed: closedSize, island: true).height : 68)
         }
-        .frame(width: Self.size(closed: closedSize).width, height: Self.size(closed: closedSize).height)
+        .frame(width: Self.size(closed: closedSize, island: island).width,
+               height: Self.size(closed: closedSize, island: island).height)
     }
 }
 

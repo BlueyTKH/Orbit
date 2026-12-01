@@ -153,6 +153,9 @@ struct ContentView: View {
             return report.surface(closed: briefingClosedSize, island: isIslandMode, detailed: briefingDetailed)
         }
         let baseSize = getOpenNotchSize(for: vm.screen)
+        if timerFinishedPresented && enableTimerFeature {
+            return TimerFinishedPopup.size(closed: briefingClosedSize, island: isIslandMode)
+        }
         if isIslandMode && vm.notchState == .closed {
             if isBreakEventVisible { return BreakReminderLayout.islandSize(phase: breakPhase) }
             if let event = islandAirPodsConnection {
@@ -160,9 +163,6 @@ struct ContentView: View {
                     style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact, kind: event.kind, island: true)
             }
             return CGSize(width: islandPresentation.width, height: islandPresentation.height)
-        }
-        if timerFinishedPresented && enableTimerFeature {
-            return TimerFinishedPopup.size(closed: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight))
         }
         if isBreakEventVisible {
             return BreakReminderLayout.size(phase: breakPhase, isOpen: vm.notchState == .open,
@@ -718,18 +718,21 @@ struct ContentView: View {
             return AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top,
                 bottomCornerRadius: briefingDetailed ? 26 : activeCornerRadiusInsets.closed.bottom))
         }
+        if timerFinishedPresented && enableTimerFeature {
+            return isIslandMode
+                ? AnyShape(DynamicIslandPillShape(cornerRadius: dynamicNotchSize.height / 2))
+                : AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top, bottomCornerRadius: 32))
+        }
         if isIslandMode && vm.notchState == .closed {
             if isBreakEventVisible {
                 return AnyShape(DynamicIslandPillShape(cornerRadius: breakPhase.showsPreview ? 20 : 14))
             }
+            if islandAirPodsConnection != nil {
+                return AnyShape(DynamicIslandPillShape(cornerRadius: min(24, dynamicNotchSize.height / 2)))
+            }
             return AnyShape(DynamicIslandPillShape(cornerRadius: islandPresentation.height / 2))
         }
 
-        if timerFinishedPresented && enableTimerFeature {
-            return isDynamicIslandMode
-                ? AnyShape(DynamicIslandPillShape(cornerRadius: 24))
-                : AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top, bottomCornerRadius: 32))
-        }
         if isConnectivityHUDVisible {
             if isDynamicIslandMode {
                 let radius: CGFloat = networkConnectivityManager.hudState == .noConnection ? 40 : 24
@@ -1285,9 +1288,6 @@ struct ContentView: View {
             }
             return .init(symbol: "wifi", title: title, width: 168)
         }
-        if timerFinishedPresented && enableTimerFeature {
-            return .init(symbol: "timer", title: "Timer finished", tint: .green, width: 164)
-        }
         if enableCapsLockIndicator && capsLockManager.isCapsLockActive {
             return .init(symbol: "capslock.fill", title: "Caps Lock", tint: .green, width: 120)
         }
@@ -1368,6 +1368,11 @@ struct ContentView: View {
                   detailed: briefingDetailed, recording: recordingManager.isRecording && showRecordingIndicator)
                   .transition(.opacity)
                   .accessibilityAction(named: Text("Show report details")) { briefingTapped.toggle() }
+          } else if timerFinishedPresented && enableTimerFeature {
+              TimerFinishedPopup(closedSize: briefingClosedSize, island: isIslandMode,
+                  recording: recordingManager.isRecording && showRecordingIndicator,
+                  timerName: timerManager.timerName, onStop: { timerManager.stopTimer() })
+                  .transition(.opacity)
           } else if isIslandMode && vm.notchState == .closed && isBreakEventVisible {
               BreakReminderIslandView(phase: breakPhase)
                   .transition(.opacity)
@@ -1384,9 +1389,6 @@ struct ContentView: View {
                   .accessibilityAddTraits(.isButton)
                   .accessibilityLabel("Open Orbit")
                   .accessibilityAction { openNotch() }
-          } else if timerFinishedPresented && enableTimerFeature {
-              TimerFinishedPopup(closedSize: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight))
-                  .transition(.opacity)
           } else if isBreakEventVisible {
               BreakReminderNotchLayout(phase: breakPhase)
                   // Preserve the outgoing preview's layout while its parent
