@@ -88,9 +88,10 @@ final class BatteryHistoryManager: ObservableObject {
     func refresh() {
         guard !reading else { return }
         reading = true
+        let includeTemperature = !viewers.isEmpty
         worker.async { [weak self] in
             let status = MacBatteryManager.shared.currentStatus()
-            let diagnostics = MacBatteryManager.shared.currentDiagnostics()
+            let diagnostics = MacBatteryManager.shared.currentDiagnostics(includeTemperature: includeTemperature)
             Task { @MainActor in
                 guard let self else { return }
                 self.reading = false

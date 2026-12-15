@@ -158,11 +158,14 @@ struct DynamicIslandArtworkSourceView: View {
 struct MusicPlayerView: View {
     @EnvironmentObject var vm: DynamicIslandViewModel
     let albumArtNamespace: Namespace.ID
+    var lyricsInline = false
+    var artworkWidth: CGFloat? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             AlbumArtView(vm: vm, albumArtNamespace: albumArtNamespace)
-            MusicControlsView()
+                .frame(width: artworkWidth)
+            MusicControlsView(lyricsInline: lyricsInline)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -253,6 +256,27 @@ struct LyricsSidePanelView: View {
     }
 }
 
+/// Fade the blurred layer independently. Expanding the mask inside a background
+/// gives the reflection room without changing the player or its hit targets.
+struct ArtworkReflectionMask: View {
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0),
+            .init(color: .white, location: 0.23),
+            .init(color: .white, location: 0.51),
+            .init(color: .clear, location: 1)
+        ], startPoint: .leading, endPoint: .trailing)
+        .mask {
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .white, location: 0.26),
+                .init(color: .white, location: 0.74),
+                .init(color: .clear, location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
 struct AlbumArtView: View {
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var vm: DynamicIslandViewModel
@@ -274,12 +298,20 @@ struct AlbumArtView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if Defaults[.lightingEffect] {
-                albumArtBackground
+        albumArtButton
+            .background {
+                if Defaults[.lightingEffect] {
+                    albumArtBackground
+                        .mask {
+                            ArtworkReflectionMask()
+                                .padding(.leading, -8)
+                                .padding(.vertical, -8)
+                                .padding(.trailing, -60)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
-            albumArtButton
-        }
     }
 
     private var albumArtBackground: some View {
@@ -379,7 +411,7 @@ struct MusicControlsView: View {
     @Default(.showMediaOutputControl) private var showMediaOutputControl
     @Default(.musicSkipBehavior) private var musicSkipBehavior
     @Default(.enableLyrics) private var enableLyrics
-    @Default(.showCalendar) private var showCalendar
+    var lyricsInline = false
     private let seekInterval: TimeInterval = 10
 
     var body: some View {
@@ -407,6 +439,13 @@ struct MusicControlsView: View {
         .padding(.top, 10)
         .padding(.leading, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .topLeading) {
+            Capsule().fill(OrbitNotchPalette.signal.opacity(0.8))
+                .frame(width: 16, height: 2)
+                .padding(.leading, 5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private func songInfo(width: CGFloat) -> some View {
@@ -416,7 +455,7 @@ struct MusicControlsView: View {
                 isExplicit: musicManager.isCurrentTrackExplicit,
                 font: .title3.weight(.semibold),
                 nsFont: .title3,
-                textColor: .white,
+                textColor: OrbitNotchPalette.ink,
                 frameWidth: width,
                 badgeHeight: 14
             )
@@ -425,10 +464,10 @@ struct MusicControlsView: View {
                 font: .subheadline.weight(.medium),
                 nsFont: .subheadline,
                 textColor: Defaults[.playerColorTinting] ? Color(nsColor: musicManager.avgColor)
-                    .ensureMinimumBrightness(factor: 0.6) : .gray,
+                    .ensureMinimumBrightness(factor: 0.6) : OrbitNotchPalette.quietInk,
                 frameWidth: width
             )
-            if enableLyrics && showCalendar {
+            if enableLyrics && lyricsInline {
                 let transition = AnyTransition.asymmetric(
                     insertion: .move(edge: .bottom).combined(with: .opacity),
                     removal: .move(edge: .top).combined(with: .opacity)
@@ -691,6 +730,11 @@ struct MusicControlsView: View {
             ) {
                 MusicManager.shared.togglePlay()
             }
+            .background(OrbitNotchPalette.surface, in: Circle())
+            .overlay { Circle().strokeBorder(OrbitNotchPalette.rim, lineWidth: 1).allowsHitTesting(false) }
+            .accessibilityLabel(musicManager.isPlaying
+                ? (musicManager.isLiveStream ? Text("Stop") : Text("Pause"))
+                : Text("Play"))
         case .trackBackward:
             playbackButton(
                 icon: "backward.fill",
@@ -814,105 +858,147 @@ struct MusicControlsView: View {
 
 struct NotchHomeView: View {
     @EnvironmentObject var vm: DynamicIslandViewModel
-    @ObservedObject var webcamManager = WebcamManager.shared
-    @ObservedObject var batteryModel = BatteryStatusViewModel.shared
-    @ObservedObject var coordinator = DynamicIslandViewCoordinator.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var webcamManager = WebcamManager.shared
+    @ObservedObject private var coordinator = DynamicIslandViewCoordinator.shared
     @ObservedObject private var musicManager = MusicManager.shared
+    @ObservedObject private var timer = TimerManager.shared
+    @ObservedObject private var clock = OrbitClock.shared
+    @Default(.enableTimerFeature) private var enableTimer
     @Default(.showStandardMediaControls) private var showStandardMediaControls
     @Default(.autoHideInactiveNotchMediaPlayer) private var autoHideInactiveNotchMediaPlayer
     @Default(.showCalendar) private var showCalendar
+    @Default(.showMirror) private var showMirror
     @Default(.enableLyrics) private var enableLyrics
     @Default(.lyricsPanelWidth) private var lyricsPanelWidth
     @Default(.lyricsPanelOffset) private var lyricsPanelOffset
     let albumArtNamespace: Namespace.ID
 
-    /// Whether the music player should actively display (enabled AND has real content).
-    private var shouldShowMusicPlayer: Bool {
-        showStandardMediaControls && (!autoHideInactiveNotchMediaPlayer || musicManager.hasActiveSession)
+    private var musicPlaying: Bool {
+        showStandardMediaControls && musicManager.isPlaying
     }
 
-    private var shouldShowSideLyrics: Bool {
-        shouldShowMusicPlayer && enableLyrics && !showCalendar
+    private var activity: NotchHomeClock? {
+        guard enableTimer else { return nil }
+        return NotchHomeClock.active(timerRunning: timer.isCountingDown,
+                                     stopwatchRunning: clock.stopwatchStart != nil,
+                                     alarmScheduled: clock.alarmDate != nil, musicPlaying: musicPlaying)
     }
-    
+
+    private var showsPlayer: Bool {
+        showStandardMediaControls && (activity == nil
+            ? !autoHideInactiveNotchMediaPlayer || musicManager.hasActiveSession
+            : musicPlaying)
+    }
+
+    private var calendarVisible: Bool {
+        showCalendar && activity?.replacesCalendar != true
+    }
+
+    private var mirrorVisible: Bool {
+        activity == nil && showMirror && webcamManager.cameraAvailable && vm.notchState == .open
+    }
+
     var body: some View {
-        Group {
-            if !coordinator.firstLaunch {
-                mainContent
-            }
-        }
-        .transition(.opacity.combined(with: .blurReplace))
-    }
-
-    private var mainContent: some View {
-        Group {
-            if shouldShowSideLyrics {
-                sideLyricsContent
-            } else {
-                HStack(alignment: .top, spacing: SideLyricsLayout.hStackSpacing) {
-                    // Normal mode: Show full music player with optional calendar and webcam
-                    if shouldShowMusicPlayer {
-                        MusicPlayerView(albumArtNamespace: albumArtNamespace)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+        if !coordinator.firstLaunch {
+            GeometryReader { space in
+                let activeClock = activity
+                let hasCompanion = activeClock != nil || calendarVisible
+                let mirrorWidth = mirrorVisible && (showsPlayer || hasCompanion)
+                    ? min(140, space.size.width * 0.22) : nil
+                let availableWidth = space.size.width - (mirrorWidth.map { $0 + 12 } ?? 0)
+                let companionWidth = min(280, availableWidth * 0.44, max(0, availableWidth - 258))
+                let pairedPlayerWidth = max(0, availableWidth - companionWidth - 12)
+                HStack(alignment: .center, spacing: 12) {
+                    if showsPlayer {
+                        MusicPlayerView(
+                            albumArtNamespace: albumArtNamespace,
+                            lyricsInline: hasCompanion,
+                            artworkWidth: hasCompanion ? min(126, max(32, pairedPlayerWidth - 224)) : nil
+                        )
+                        .frame(width: hasCompanion ? pairedPlayerWidth : nil)
+                        .transition(.opacity)
                     }
 
-                    if showCalendar {
-                        Group {
-                            if shouldShowMusicPlayer {
-                                CalendarView()
-                            } else {
-                                StandaloneCalendarView()
+                    if hasCompanion {
+                        ZStack {
+                            if let activeClock {
+                                clockCard(for: activeClock)
+                                    .frame(maxWidth: showsPlayer ? .infinity : 280)
+                                    .id(activeClock)
+                                    .transition(.opacity)
+                            } else if calendarVisible {
+                                calendarPane(height: space.size.height, compact: showsPlayer)
+                                    .transition(calendarTransition)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onHover { isHovering in
-                            vm.isHoveringCalendar = isHovering
-                        }
-                        .environmentObject(vm)
+                        .frame(width: showsPlayer ? companionWidth : nil)
                     }
 
-                    if mirrorIsVisible {
-                        cameraPreview
+                    if calendarVisible && activeClock == .alarm {
+                        calendarPane(height: space.size.height, compact: true)
+                            .transition(calendarTransition)
+                    }
+
+                    if !hasCompanion && showsPlayer && enableLyrics {
+                        LyricsSidePanelView()
+                            .frame(width: max(0, lyricsPanelWidth), alignment: .topLeading)
+                            .padding(.leading, max(0, -lyricsPanelOffset))
+                            .offset(x: lyricsPanelOffset)
+                            .transition(.opacity)
+                    }
+
+                    if mirrorVisible {
+                        CameraPreviewView(webcamManager: webcamManager)
+                            .scaledToFit()
+                            .frame(width: mirrorWidth)
+                            .transition(.opacity)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: activeClock)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: showsPlayer)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: calendarVisible)
             }
-        }
-        .transition(.opacity.animation(.smooth.speed(0.9))
-            .combined(with: .blurReplace.animation(.smooth.speed(0.9)))
-            .combined(with: .move(edge: .top)))
-        .blur(radius: vm.notchState == .closed ? 30 : 0)
-        .padding(8)
-    }
-
-    private var sideLyricsContent: some View {
-        HStack(alignment: .top, spacing: SideLyricsLayout.hStackSpacing) {
-            MusicPlayerView(albumArtNamespace: albumArtNamespace)
-                .frame(minWidth: SideLyricsLayout.minimumPlayerWidth, maxWidth: .infinity, alignment: .leading)
-                .layoutPriority(1)
-
-            LyricsSidePanelView()
-                .frame(width: max(0, lyricsPanelWidth), alignment: .topLeading)
-                .padding(.leading, max(0, -lyricsPanelOffset))
-                .offset(x: lyricsPanelOffset)
-
-            if mirrorIsVisible {
-                cameraPreview
-                    .frame(minWidth: SideLyricsLayout.minimumMirrorWidth, maxWidth: .infinity)
-            }
+            .frame(height: enableLyrics ? 126 + inlineLyricsLineHeight : 126)
+            .padding(8)
         }
     }
 
-    private var mirrorIsVisible: Bool {
-        Defaults[.showMirror] && webcamManager.cameraAvailable && vm.notchState == .open
+    private var calendarTransition: AnyTransition {
+        reduceMotion ? .identity : .opacity.combined(with: .offset(x: 8))
     }
 
-    private var cameraPreview: some View {
-        CameraPreviewView(webcamManager: webcamManager)
-            .scaledToFit()
-            .opacity(vm.notchState == .closed ? 0 : 1)
-            .blur(radius: vm.notchState == .closed ? 20 : 0)
+    private func calendarPane(height: CGFloat, compact: Bool) -> some View {
+        Group {
+            if compact {
+                CalendarView()
+                    .padding(.horizontal, 9)
+                    .orbitPanel()
+            } else {
+                StandaloneCalendarView(contentHeight: height)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Calendar")
+        .onHover { vm.isHoveringCalendar = $0 }
+        .onDisappear { vm.isHoveringCalendar = false }
     }
 
+    @ViewBuilder
+    private func clockCard(for activity: NotchHomeClock) -> some View {
+        switch activity {
+        case .countdown:
+            NotchCountdownCard()
+        case .stopwatch:
+            NotchStopwatchCard()
+        case .alarm:
+            if let date = clock.alarmDate {
+                NotchAlarmCard(date: date, cancel: clock.cancelAlarm)
+            }
+        }
+    }
 }
 
 struct MusicSliderView: View {
@@ -1015,7 +1101,8 @@ struct MusicSliderView: View {
             Text(timeString(from: sliderValue))
                 .font(inlineLabelFont)
                 .foregroundColor(timeLabelColor)
-                .frame(width: 36, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 36, alignment: .leading)
 
             sliderCore
                 .frame(height: sliderFrameHeight)
@@ -1024,7 +1111,8 @@ struct MusicSliderView: View {
             Text(trailingTimeText)
                 .font(inlineLabelFont)
                 .foregroundColor(timeLabelColor)
-                .frame(width: 42, alignment: .trailing)
+                .fixedSize()
+                .frame(minWidth: 42, alignment: .trailing)
         }
     }
 

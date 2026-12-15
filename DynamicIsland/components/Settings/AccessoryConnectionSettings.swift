@@ -13,29 +13,21 @@ struct AccessoryConnectionSettings: View {
     @ObservedObject private var manager = AccessoryConnectionManager.shared
     var body: some View {
         Section {
-            stylePicker("Connection appearance", selection: $connectionStyle).disabled(!showConnections)
+            previewRow("Connection appearance", selection: $connectionStyle, kind: .airPods, connected: true)
+                .disabled(!showConnections)
             Toggle("Show AirPods disconnections", isOn: $showDisconnections).disabled(!showConnections)
-            stylePicker("Disconnection appearance", selection: $disconnectionStyle).disabled(!showConnections || !showDisconnections)
+            previewRow("Disconnection appearance", selection: $disconnectionStyle, kind: .airPods, connected: false)
+                .disabled(!showConnections || !showDisconnections)
             Stepper("Display for \(airPodsDuration) seconds", value: $airPodsDuration, in: 1...60).disabled(!showConnections)
-            HStack(spacing: 16) {
-                Button { manager.preview(kind: .airPods, connected: true, style: connectionStyle) } label: {
-                    Label("Preview connection", systemImage: "eye")
-                }.accessibilityLabel("Preview AirPods connection")
-                Button { manager.preview(kind: .airPods, connected: false, style: disconnectionStyle) } label: {
-                    Label("Preview disconnection", systemImage: "eye")
-                }.accessibilityLabel("Preview AirPods disconnection")
-            }.buttonStyle(.borderless)
         } header: { Text("AirPods Connection Alerts") } footer: {
             Text("Small shows the left and right charge separately beside the camera. Expanded adds your device name and connection status. Disconnections show the last reported levels. Listening-mode controls keep their existing appearance.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         Section {
             Toggle("Show mouse connections", isOn: $showMouse)
-            stylePicker("Connection appearance", selection: $mouseStyle).disabled(!showMouse)
+            previewRow("Connection appearance", selection: $mouseStyle, kind: .mouse, connected: true)
+                .disabled(!showMouse)
             Stepper("Display for \(mouseDuration) seconds", value: $mouseDuration, in: 1...60).disabled(!showMouse)
-            Button { manager.preview(kind: .mouse, connected: true, style: mouseStyle) } label: {
-                Label("Preview mouse connection", systemImage: "eye")
-            }.buttonStyle(.borderless).accessibilityLabel("Preview mouse connection")
             ForEach(manager.connectedMice, id: \.address) { mouse in
                 LabeledContent(mouse.name, value: mouse.main.map { "\($0)%" } ?? "Battery unavailable")
                     .font(.caption).foregroundStyle(.secondary)
@@ -45,10 +37,24 @@ struct AccessoryConnectionSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
         }.onAppear { manager.start() }
     }
-    private func stylePicker(_ title: String, selection: Binding<BatteryNotificationStyle>) -> some View {
-        Picker(title, selection: selection) {
-            Text("Small").tag(BatteryNotificationStyle.compact)
-            Text("Expanded").tag(BatteryNotificationStyle.standard)
-        }.pickerStyle(.menu)
+    private func previewRow(_ title: String, selection: Binding<BatteryNotificationStyle>,
+                            kind: AccessoryKind, connected: Bool) -> some View {
+        HStack {
+            Picker(title, selection: selection) {
+                Text("Small").tag(BatteryNotificationStyle.compact)
+                Text("Expanded").tag(BatteryNotificationStyle.standard)
+            }.pickerStyle(.menu)
+            Menu {
+                Button("Small") { manager.preview(kind: kind, connected: connected, style: .compact) }
+                Button("Expanded") { manager.preview(kind: kind, connected: connected, style: .standard) }
+            } label: {
+                Label("Preview", systemImage: "eye")
+            } primaryAction: {
+                manager.preview(kind: kind, connected: connected, style: selection.wrappedValue)
+            }
+            .fixedSize()
+            .accessibilityLabel(kind == .mouse ? "Preview mouse connection" :
+                connected ? "Preview AirPods connection" : "Preview AirPods disconnection")
+        }
     }
 }

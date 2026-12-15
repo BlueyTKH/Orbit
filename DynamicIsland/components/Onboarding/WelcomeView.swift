@@ -21,89 +21,62 @@
  */
 
 import SwiftUI
-import SwiftUIIntrospect
 
 struct WelcomeView: View {
     var onGetStarted: (() -> Void)? = nil
     var body: some View {
-        ZStack(alignment: .top) {
-            ZStack {
-                Image("spotlight")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .padding(.bottom)
-                    .blur(radius: 3)
-                    .offset(y: -5)
-                    .background(SparkleView().opacity(0.6))
-                VStack(spacing: 8) {
-                    Image("logo2")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 100, height: 100)
-                        .padding(.bottom, 8)
-                    Text("Orbit")
-                        .font(.system(.largeTitle, design: .default))
-                        .fontWeight(.semibold)
-                    Text("Welcome")
-                        .font(.title)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 30)
-                    if false {
-                        Text("PRO")
-                            .font(.system(size: 18, design: .rounded))
-                            .fontWeight(.bold)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule()
-                                    .fill(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.7), location: 0.3), .init(color: .clear, location: 0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .blendMode(.overlay)
-                            )
-                            .padding(.bottom, 30)
-                    }
+        VStack(alignment: .leading, spacing: 20) {
+            Spacer(minLength: 0)
 
-
-                    Button {
-                        onGetStarted?()
-                    } label: {
-                        Text("Get started")
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(BorderedProminentButtonStyle())
-                    
-                    // Privacy Policy Link
-                    Button(action: {
-                        if let url = URL(string: "https://github.com/BlueyTKH/Orbit/blob/main/PRIVACY.md") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }) {
-                        Text("Privacy Policy")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 8)
-                }
-                .padding(.top)
-            }
-            
-            Image("ebullioscopic")
+            Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(height: 22)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding()
-                .padding(.bottom, 36)
-                .blendMode(.overlay)
+                .scaledToFit()
+                .frame(width: 62, height: 62)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Welcome to Orbit")
+                    .font(.system(size: 32, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Control your music, keep a timer in view and see what’s next in your calendar from the top of your screen.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider()
+
+            Text("Choose what to show and which permissions to allow during setup.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Button("Set up Orbit") { onGetStarted?() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.indigo)
+                    .keyboardShortcut(.defaultAction)
+
+                Spacer(minLength: 12)
+
+                if let privacyURL = URL(string: "https://github.com/BlueyTKH/Orbit/blob/main/PRIVACY.md") {
+                    Link("Privacy Policy", destination: privacyURL)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background {
-            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow)
-                .ignoresSafeArea()
+            ZStack {
+                VisualEffectView(material: .hudWindow, blendingMode: .behindWindow)
+                RadialGradient(colors: [.indigo.opacity(0.25), .clear], center: .topLeading,
+                               startRadius: 20, endRadius: 450)
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
         }
     }
 }

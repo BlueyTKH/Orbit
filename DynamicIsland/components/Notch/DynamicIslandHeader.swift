@@ -78,6 +78,20 @@ struct DynamicIslandHeader: View {
             .foregroundColor(color)
             .font(.system(size: Self.headerGlyphSizes[name] ?? 14.4, weight: .medium))
             .frame(width: 20, height: 20)
+            .accessibilityLabel(headerGlyphLabel(name))
+    }
+
+    private func headerGlyphLabel(_ name: String) -> Text {
+        switch name {
+        case "web.camera": Text("Camera preview")
+        case "list.clipboard": Text("Clipboard")
+        case "eyedropper": Text("Color picker")
+        case "timer": Text("Timer")
+        case "gearshape": Text("Settings")
+        case "slider.vertical.3": Text("Per-app volume")
+        case "cup.and.saucer", "cup.and.saucer.fill": Text("Keep awake")
+        default: Text(verbatim: name)
+        }
     }
 
     @ViewBuilder
@@ -89,7 +103,7 @@ struct DynamicIslandHeader: View {
                             vm.toggleCameraPreview()
                         }) {
                             Capsule()
-                                .fill(.black)
+                                .fill(OrbitNotchPalette.surface)
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     headerGlyph("web.camera")
@@ -105,7 +119,7 @@ struct DynamicIslandHeader: View {
                             }
                         }) {
                             Capsule()
-                                .fill(.black)
+                                .fill(OrbitNotchPalette.surface)
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     headerGlyph("timer")
@@ -132,7 +146,7 @@ struct DynamicIslandHeader: View {
                             }
                         }) {
                             Capsule()
-                                .fill(.black)
+                                .fill(OrbitNotchPalette.surface)
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     headerGlyph("slider.vertical.3")
@@ -160,7 +174,7 @@ struct DynamicIslandHeader: View {
                             }
                         }) {
                             Capsule()
-                                .fill(.black)
+                                .fill(OrbitNotchPalette.surface)
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     // Tinting the active state is the only
@@ -193,7 +207,7 @@ struct DynamicIslandHeader: View {
                             SettingsWindowController.shared.showWindow()
                         }) {
                             Capsule()
-                                .fill(.black)
+                                .fill(OrbitNotchPalette.surface)
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     headerGlyph("gearshape")
@@ -464,7 +478,7 @@ private struct CompactNotchWeatherView: View {
                 .frame(width: compact ? 82 : 66)
                 .padding(.horizontal, 5)
                 .frame(height: 30)
-                .background(Color.white.opacity(0.06), in: Capsule())
+                .background(OrbitNotchPalette.surface, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(temperature), \(snapshot.description). Show weather details")
@@ -481,6 +495,7 @@ struct NotchWeatherView: View {
     var body: some View {
         ScrollView {
             if let weather = weatherManager.snapshot {
+                let hasTemperature = weather.temperatureText != "--"
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center, spacing: 12) {
                         Button {
@@ -492,22 +507,29 @@ struct NotchWeatherView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Back to home")
-                        Image(systemName: weather.symbolName)
+                        Image(systemName: hasTemperature ? weather.symbolName : "cloud.slash")
                             .symbolRenderingMode(.multicolor)
                             .font(.system(size: 34))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(weather.locationName ?? String(localized: "Current location"))
                                 .font(.headline)
-                            Text(weather.description.localizedCapitalized)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Group {
+                                if hasTemperature {
+                                    Text(weather.description.localizedCapitalized)
+                                } else {
+                                    Text("Weather unavailable")
+                                }
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         Text(weather.temperatureText)
-                            .font(.system(size: 36, weight: .semibold, design: .rounded))
+                            .font(.system(size: 36, weight: .medium, design: .rounded).monospacedDigit())
+                            .foregroundStyle(OrbitNotchPalette.signal)
                     }
 
-                    HStack(spacing: 18) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), alignment: .leading)], alignment: .leading, spacing: 8) {
                         if let low = weather.temperatureInfo?.displayMinimum,
                            let high = weather.temperatureInfo?.displayMaximum {
                             detail("High / Low", value: "\(high)° / \(low)°")
@@ -555,6 +577,7 @@ struct NotchWeatherView: View {
                 .padding(16)
             } else {
                 ProgressView("Loading weather…")
+                    .tint(OrbitNotchPalette.signal)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .task { _ = await weatherManager.refresh(force: true) }
             }
@@ -567,11 +590,12 @@ struct NotchWeatherView: View {
     private func detail(_ label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(OrbitNotchPalette.caption)
+                .foregroundStyle(OrbitNotchPalette.quietInk)
             Text(value)
-                .font(.caption.weight(.medium))
+                .font(OrbitNotchPalette.reading)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 }

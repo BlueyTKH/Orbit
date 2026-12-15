@@ -77,64 +77,28 @@ struct FileShareView: View {
 
     private var dropArea: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(
-                    LinearGradient(colors: [Color.black.opacity(0.35), Color.black.opacity(0.20)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(
-                            vm.dropZoneTargeting
-                                ? Color.accentColor.opacity(0.9)
-                                : Color.white.opacity(0.1),
-                            style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [10])
-                        )
-                )
-                .shadow(color: Color.black.opacity(0.6), radius: 6, x: 0, y: 2)
+            OrbitShelfSurface(targeted: vm.dropZoneTargeting)
 
-            // Content
-            VStack(spacing: 5) {
-                ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(
-                            vm.dropZoneTargeting ? 0.11 : 0.09
-                        ))
-                        .frame(width: 55, height: 55)
-                    Image(systemName: "square.and.arrow.up")
-                    Group {
-                        if let imgData = selectedProvider.imageData, let nsImg = NSImage(data: imgData) {
-                            Image(nsImage: nsImg)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 34, height: 34)
-                                .clipped()
-                        } else {
-                            Image(systemName: "square.and.arrow.up")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 34, height: 34)
-                        }
-                    }
-                        .foregroundStyle(
-                            vm.dropZoneTargeting ? Color.accentColor : Color.gray
-                        )
-                        .scaleEffect(
-                            vm.dropZoneTargeting ? 1.06 : 1.0
-                        )
-                        .animation(.spring(response: 0.36, dampingFraction: 0.7), value: vm.dropZoneTargeting)
+            VStack(alignment: .leading, spacing: 0) {
+                OrbitShelfHeader(title: "Quick Share", symbol: "arrow.up.right") {
+                    Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
                 }
+                .padding(.top, 7)
 
-                Text(selectedProvider.id)
-                    .font(.system(.headline, design: .rounded))
-                    .foregroundColor(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    providerMark
+                    Text(selectedProvider.id)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitNotchPalette.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .frame(maxHeight: .infinity, alignment: .center)
 
+                shareFeedback
             }
-            .padding(18)
-            .frame(maxWidth: .infinity)
 
             // Switch button pinned to top-right corner
             VStack {
@@ -151,9 +115,10 @@ struct FileShareView: View {
                             .frame(width: 14, height: 14)
                             .padding(8)
                             .background(RoundedRectangle(cornerRadius: 8).fill(isSwitchHover ? Color(.windowBackgroundColor).opacity(0.12) : Color.clear))
-                            .foregroundColor(isSwitchHover ? .accentColor : .gray)
+                            .foregroundStyle(isSwitchHover ? OrbitNotchPalette.signal : OrbitNotchPalette.quietInk)
                     }
                     .buttonStyle(PlainButtonStyle())
+                    .accessibilityLabel("Quick Share settings")
                     .onHover { hovering in
                         isSwitchHover = hovering
                         vm.setAutoCloseSuppression(hovering, token: autoCloseToken)
@@ -233,47 +198,27 @@ struct FileShareView: View {
                 Spacer()
             }
             
-            // Loading overlay
             if isProcessing || quickShare.isPickerOpen {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(.black.opacity(0.3))
-                    .overlay(
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                            .scaleEffect(0.8)
-                    )
-            }
-
-            if selectedProvider.id == "LocalSend" && localSend.isSending {
-                VStack {
-                    HStack {
-                        Spacer()
-                        ZStack {
-                            Circle()
-                                .stroke(Color.white.opacity(0.16), lineWidth: 3)
-
-                            Circle()
-                                .trim(from: 0, to: min(max(localSend.sendProgress, 0), 1))
-                                .stroke(
-                                    Color.white,
-                                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .animation(.easeInOut(duration: 0.2), value: localSend.sendProgress)
-
-                            if localSend.sendProgress > 0.99 {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundColor(.white)
+                    .fill(.black.opacity(0.78))
+                    .overlay {
+                        if selectedProvider.id == "LocalSend" && localSend.isSending {
+                            transferProgress
+                                .font(OrbitNotchPalette.caption)
+                                .foregroundStyle(OrbitNotchPalette.ink)
+                                .padding(15)
+                                .transition(.opacity)
+                        } else {
+                            VStack(spacing: 7) {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: OrbitNotchPalette.signal))
+                                    .scaleEffect(0.8)
+                                Text(isProcessing ? "Preparing files…" : "Waiting for picker")
+                                    .font(OrbitNotchPalette.caption)
+                                    .foregroundStyle(OrbitNotchPalette.ink)
                             }
                         }
-                        .frame(width: 24, height: 24)
-                        .padding(.top, 10)
-                        .padding(.trailing, 10)
                     }
-                    Spacer()
-                }
-                .transition(.opacity)
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -299,6 +244,67 @@ struct FileShareView: View {
             } else {
                 LocalSendDevicePickerWindowManager.shared.hide()
             }
+        }
+    }
+
+    private var providerMark: some View {
+        Group {
+            if let data = selectedProvider.imageData, let image = NSImage(data: data) {
+                Image(nsImage: image).resizable().scaledToFit()
+            } else {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 19, weight: .medium))
+            }
+        }
+        .frame(width: 28, height: 28)
+        .foregroundStyle(vm.dropZoneTargeting ? OrbitNotchPalette.signal : OrbitNotchPalette.ink)
+        .scaleEffect(vm.dropZoneTargeting ? 1.06 : 1.0)
+        .animation(.spring(response: 0.36, dampingFraction: 0.7), value: vm.dropZoneTargeting)
+        .accessibilityHidden(true)
+    }
+
+    private var shareFeedback: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if selectedProvider.id == "LocalSend" && localSend.isSending {
+                transferProgress.transition(.opacity)
+            } else {
+                Label {
+                    if showLocalSendPicker {
+                        Text("Choose a device")
+                    } else if vm.dropZoneTargeting {
+                        Text("Release to share")
+                    } else {
+                        Text("Drop to share")
+                    }
+                } icon: {
+                    Image(systemName: vm.dropZoneTargeting ? "arrow.down.to.line" : "arrow.up.right")
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .font(OrbitNotchPalette.caption)
+        .foregroundStyle(vm.dropZoneTargeting ? OrbitNotchPalette.ink : OrbitNotchPalette.quietInk)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(vm.dropZoneTargeting ? OrbitNotchPalette.signal.opacity(0.20) : OrbitNotchPalette.rule.opacity(0.45),
+                    in: RoundedRectangle(cornerRadius: 6))
+        .padding([.horizontal, .bottom], 7)
+    }
+
+    private var transferProgress: some View {
+        let progress = min(max(localSend.sendProgress, 0), 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text("Sending")
+                Spacer(minLength: 0)
+                Text(progress.formatted(.percent.precision(.fractionLength(0))))
+                    .monospacedDigit()
+            }
+            ProgressView(value: progress)
+                .progressViewStyle(.linear)
+                .tint(OrbitNotchPalette.signal)
+                .animation(.easeInOut(duration: 0.2), value: localSend.sendProgress)
         }
     }
 

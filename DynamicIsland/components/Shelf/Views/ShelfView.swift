@@ -119,13 +119,7 @@ struct ShelfView: View {
     }
 
     var panel: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .stroke(
-                vm.dragDetectorTargeting
-                    ? Color.accentColor.opacity(0.9)
-                    : Color.white.opacity(0.1),
-                style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [10])
-            )
+        OrbitShelfSurface(targeted: vm.dragDetectorTargeting)
             .overlay {
                 ZStack {
                     // Covers the ring between the padded content and the panel
@@ -136,8 +130,26 @@ struct ShelfView: View {
                         selection.clear()
                     }
 
-                    content
-                        .padding()
+                    VStack(spacing: 0) {
+                        OrbitShelfHeader(title: "Shelf", symbol: "tray") {
+                            if tvm.isLoading {
+                                Text("Adding items…")
+                                    .foregroundStyle(OrbitNotchPalette.signal)
+                            } else if vm.dragDetectorTargeting, !tvm.isEmpty {
+                                Text("Release to add")
+                                    .foregroundStyle(OrbitNotchPalette.signal)
+                            } else if !selection.selectedIDs.isEmpty {
+                                Text("\(selection.selectedIDs.count) selected")
+                                    .foregroundStyle(OrbitNotchPalette.signal)
+                            } else if !tvm.isEmpty {
+                                Text("Items: \(tvm.items.count)")
+                                    .foregroundStyle(OrbitNotchPalette.quietInk)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                        content
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             }
             .transaction { transaction in
@@ -149,18 +161,33 @@ struct ShelfView: View {
     var content: some View {
         Group {
             if tvm.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "tray.and.arrow.down")
-                        .symbolVariant(.fill)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white, .gray)
-                        .imageScale(.large)
-                    
-                    Text("Drop files here")
-                        .foregroundStyle(.gray)
-                        .font(.system(.title3, design: .rounded))
-                        .fontWeight(.medium)
+                HStack(alignment: .center, spacing: 14) {
+                    Image(systemName: vm.dragDetectorTargeting ? "arrow.down.to.line.compact" : "tray.and.arrow.down")
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(OrbitNotchPalette.signal)
+                        .frame(width: 36, height: 36)
+                        .background(OrbitNotchPalette.signal.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(vm.dragDetectorTargeting ? "Release to keep on Shelf" : "Drop files or links")
+                            .opacity(tvm.isLoading ? 0 : 1)
+                            .accessibilityHidden(tvm.isLoading)
+                            .overlay(alignment: .leading) {
+                                if tvm.isLoading {
+                                    ProgressView().controlSize(.small)
+                                        .accessibilityLabel("Adding items")
+                                }
+                            }
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OrbitNotchPalette.ink)
+                        Text("Keep items here for your next drag.")
+                            .font(OrbitNotchPalette.caption)
+                            .foregroundStyle(OrbitNotchPalette.quietInk)
+                    }
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 16)
+                .allowsHitTesting(false)
             } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: spacing) {
@@ -169,6 +196,7 @@ struct ShelfView: View {
                                 .environmentObject(quickLookService)
                         }
                     }
+                    .padding(.horizontal, spacing)
                     // Stretch the content to at least the viewport so the
                     // marquee overlay also covers the gap right of the last item
                     // — that gap is where a rubber-band selection usually starts.
@@ -189,7 +217,6 @@ struct ShelfView: View {
                         )
                     }
                 }
-                .padding(-spacing)
                 .scrollIndicators(.never)
                 // Measures the ScrollView itself (the viewport), not its
                 // content, so this only fires when the panel resizes.

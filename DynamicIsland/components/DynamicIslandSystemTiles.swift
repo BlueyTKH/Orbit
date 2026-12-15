@@ -37,13 +37,13 @@ struct SystemItemButton: View {
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 10)
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(OrbitNotchPalette.quietInk)
                     }
 
                     Text((showEmojis ? "\(emoji) " : "") + label!)
                         .font(.caption2)
                         .fontWeight(.regular)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(OrbitNotchPalette.quietInk)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .allowsTightening(true)
                         .minimumScaleFactor(0.7)
@@ -53,12 +53,13 @@ struct SystemItemButton: View {
                 Color.clear
                     .overlay {
                         Image(systemName: icon)
-                            .foregroundStyle(.gray)
+                            .foregroundStyle(OrbitNotchPalette.quietInk)
                     }
                     .aspectRatio(1, contentMode: .fit)
             }
         }
         .buttonStyle(BouncingButtonStyle(vm: vm))
+        .accessibilityLabel(label ?? String(localized: "System control"))
     }
 }
 
@@ -84,12 +85,12 @@ struct DynamicIslandSystemTiles: View {
             Label {
                 Text("Microphone privacy indicator runs automatically whenever apps access audio.")
                     .font(.caption)
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(OrbitNotchPalette.quietInk)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
             } icon: {
                 Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(OrbitNotchPalette.signal)
             }
 
             Text("Manage indicator preferences from Settings → Privacy. No manual microphone toggle is required.")

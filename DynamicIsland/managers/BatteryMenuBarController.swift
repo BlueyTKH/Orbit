@@ -157,9 +157,9 @@ final class BatteryMenuModel: ObservableObject {
                 let battery = BatteryStatusViewModel.shared
                 value.eta = nil
                 value.appEnergy.removeAll(keepingCapacity: true)
-                if battery.isCharging, battery.timeToFullCharge > 0 {
+                if value.pluggedIn, value.charging, !value.full, battery.isCharging, battery.timeToFullCharge > 0 {
                     value.eta = MacBatteryManager.format(minutes: battery.timeToFullCharge) + " until full"
-                } else if !battery.isPluggedIn, battery.timeToEmpty > 0 {
+                } else if !value.pluggedIn, !battery.isPluggedIn, battery.timeToEmpty > 0 {
                     value.eta = "About " + MacBatteryManager.format(minutes: battery.timeToEmpty) + " remaining"
                 }
                 let history = BatteryHistoryManager.shared

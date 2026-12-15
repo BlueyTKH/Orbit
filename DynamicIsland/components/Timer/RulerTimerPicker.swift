@@ -277,42 +277,23 @@ struct RulerTimerPicker: View {
     // MARK: Control row
 
     private var controlRow: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Start Timer pill button — style matches the screenshot
-            Button(action: {
-                guard totalMinutes.rounded() > 0 else { return }
-                startAction()
-            }) {
-                Text(String(localized: "Start Timer"))
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(tintColor)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule()
-                            .fill(tintColor.opacity(0.18))
-                    )
-                    .overlay(
-                        Capsule()
-                            .stroke(tintColor.opacity(0.25), lineWidth: 1.5)
-                    )
-            }
-            .buttonStyle(.plain)
-            .opacity(totalMinutes.rounded() == 0 ? 0.45 : 1.0)
-            .disabled(totalMinutes.rounded() == 0)
+        HStack(spacing: 8) {
+            NotchClockButton("Start timer", icon: "play.fill", tint: tintColor,
+                             showsTitle: true, action: startAction)
+                .disabled(totalMinutes.rounded() == 0)
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            // Large time readout
             Text(formattedDisplayTime)
-                .font(.system(size: 34, weight: .semibold, design: .rounded))
-                .monospacedDigit()
+                .font(.system(size: 28, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(tintColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
                 .contentTransition(.numericText())
                 .animation(.smooth(duration: 0.12), value: Int(totalMinutes.rounded()))
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 14)
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
     }
 
     // MARK: Helpers

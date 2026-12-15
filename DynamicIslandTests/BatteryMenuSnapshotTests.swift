@@ -4,6 +4,55 @@ import SwiftUI
 @testable import NotchFlow
 
 final class BatteryMenuSnapshotTests: XCTestCase {
+    @MainActor
+    func testWidgetShowsAirPodsSidesWhenNamesAreClipped() throws {
+        let now = Date()
+        let left = OrbitBatteryDevice(id: "left", name: "Long AirPods Pro Name · Left", symbol: "airpods.pro",
+            level: 45, charging: false, connected: true, observedAt: now, detail: "Left earbud")
+        var right = left
+        right.id = "right"; right.name = "Long AirPods Pro Name · Right"; right.detail = "Right earbud"; right.level = 82
+        for (device, side) in [(left, "left"), (right, "right")] {
+            XCTAssertEqual(device.widgetEarbudSide, side)
+            XCTAssertEqual(device.widgetSymbol, "airpodpro." + side)
+            XCTAssertNotNil(NSImage(systemSymbolName: device.widgetSymbol, accessibilityDescription: nil))
+            for (source, preferred, fallback) in [
+                ("airpods", "airpod", "airpod"),
+                ("airpods.gen3", "airpod.gen3", "airpod"),
+                ("airpods.gen4", "airpods.gen4", "airpod.gen3"),
+                ("airpods.pro.gen3", "airpods.pro.gen3", "airpodpro")
+            ] {
+                var copy = device
+                copy.symbol = source
+                let modelSymbol = preferred + "." + side
+                let expected = NSImage(systemSymbolName: modelSymbol, accessibilityDescription: nil) != nil
+                    ? modelSymbol : fallback + "." + side
+                XCTAssertEqual(copy.widgetSymbol, expected)
+                XCTAssertNotNil(NSImage(systemSymbolName: copy.widgetSymbol, accessibilityDescription: nil))
+            }
+        }
+        var caseDevice = left
+        caseDevice.symbol = "airpodspro.chargingcase"; caseDevice.detail = "Charging case"
+        XCTAssertEqual(caseDevice.widgetSymbol, caseDevice.symbol)
+        var fourthGeneration = left
+        fourthGeneration.symbol = "airpods.gen4"
+        var proThird = right
+        proThird.symbol = "airpods.pro.gen3"
+        let snapshot = OrbitBatterySnapshot(writtenAt: now, devices: [fourthGeneration, proThird])
+        let styles: [OrbitWidgetStyle] = [.rings, .list, .bars]
+        for style in styles {
+            let configuration = OrbitBatteryConfiguration()
+            configuration.style = style
+            let entry = OrbitBatteryEntry(date: now, configuration: configuration, snapshot: snapshot)
+            let renderer = ImageRenderer(content: OrbitBatteryWidgetView(entry: entry, familyOverride: .systemMedium)
+                .frame(width: 320, height: 145).padding(8).background(.black).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            let attachment = XCTAttachment(image: try XCTUnwrap(renderer.nsImage))
+            attachment.name = "AirPods sides - " + style.rawValue
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
     func testHardwarePowerUsesSignedBatteryDataAndRetainsRegistryFallback() {
         let batteryBytes: [UInt8] = [0x60, 0xe0, 0xff, 0xff]
         let batteryMilliwatts = SMC.decodePowerReading(type: "si32", bytes: batteryBytes)
@@ -25,6 +74,17 @@ final class BatteryMenuSnapshotTests: XCTestCase {
         unplugged.applyHardwarePower(adapterWatts: nil, batteryMilliwatts: batteryMilliwatts, systemWatts: nil)
         XCTAssertEqual(unplugged.systemWatts, 8.096)
     }
+    func testPowerChangeDropsStaleTimeEstimate() {
+        var snapshot = BatteryMenuSnapshot(pluggedIn: true, charging: true, eta: "20 minutes until full")
+        snapshot.updatePower(from: BatteryMenuSnapshot(pluggedIn: true, charging: true))
+        XCTAssertEqual(snapshot.eta, "20 minutes until full")
+        snapshot.updatePower(from: BatteryMenuSnapshot(pluggedIn: true, full: true))
+        XCTAssertNil(snapshot.eta)
+        snapshot.eta = "Running on external power"
+        snapshot.updatePower(from: BatteryMenuSnapshot())
+        XCTAssertNil(snapshot.eta)
+    }
+
     func testFastPowerUpdateKeepsSlowSectionsAndClearsUnpluggedInput() {
         var dashboard = BatteryMenuSnapshot()
         dashboard.pluggedIn = true

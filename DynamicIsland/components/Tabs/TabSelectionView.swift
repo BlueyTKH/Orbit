@@ -83,21 +83,28 @@ struct TabSelectionView: View {
         return tabsArray
     }
     var body: some View {
-        HStack(spacing: 24) {
-            ForEach(Array(tabs.enumerated()), id: \.element.id) { idx, tab in
+        HStack(spacing: tabs.count > 4 ? 8 : 12) {
+            ForEach(tabs) { tab in
                 let isSelected = isSelected(tab)
-                let activeAccent = Color.white
+                let activeAccent = OrbitNotchPalette.signal
 
                 // Render the tab button
                 TabButton(label: tab.label, icon: tab.icon, selected: isSelected) {
                     coordinator.currentView = tab.view
                 }
-                .frame(height: 26)
-                .foregroundStyle(isSelected ? activeAccent : .gray)
+                .foregroundStyle(isSelected ? activeAccent : OrbitNotchPalette.quietInk)
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Capsule().fill(activeAccent).frame(width: 9, height: 2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .background {
                     if isSelected {
                         Capsule()
-                            .fill(Color(nsColor: .secondarySystemFill).opacity(0.25))
+                            .fill(OrbitNotchPalette.surface)
+                            .overlay { Capsule().strokeBorder(OrbitNotchPalette.rim, lineWidth: 0.75).allowsHitTesting(false) }
                             .matchedGeometryEffect(id: "capsule", in: animation)
                     } else {
                         Capsule()
@@ -110,14 +117,13 @@ struct TabSelectionView: View {
                 
             }
         }
-        .clipShape(Capsule())
-        .onAppear {
+        .onChange(of: tabs.map(\.id), initial: true) {
             ensureValidSelection(with: tabs)
         }
     }
 
     private var homeTabVisible: Bool {
-        return showStandardMediaControls || showCalendar || showMirror
+        return showStandardMediaControls || showCalendar || showMirror || enableTimerFeature
     }
 
     private func isSelected(_ tab: TabModel) -> Bool {

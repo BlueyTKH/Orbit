@@ -67,7 +67,10 @@ struct NotchClipboardView: View {
                 .textFieldStyle(.roundedBorder)
                 .padding(.horizontal, 20).padding(.bottom, 8)
             if filteredItems.isEmpty && !clipboardManager.clipboardHistory.isEmpty {
-                Text("No matching copies").foregroundStyle(.secondary).padding()
+                Label("No matching copies", systemImage: "magnifyingglass")
+                    .font(OrbitNotchPalette.label)
+                    .foregroundStyle(OrbitNotchPalette.quietInk)
+                    .padding()
             }
 
             if clipboardManager.clipboardHistory.isEmpty {
@@ -131,8 +134,9 @@ struct NotchClipboardView: View {
 
     private var header: some View {
         HStack {
-            Text("Clipboard")
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
+            Label("Clipboard", systemImage: "doc.on.clipboard")
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(OrbitNotchPalette.ink)
                 .foregroundStyle(.white)
             Spacer()
             if pageCount > 1 {
@@ -165,7 +169,7 @@ struct NotchClipboardView: View {
             Image(systemName: "doc.on.clipboard")
                 .font(.system(size: 32))
                 .foregroundStyle(.secondary.opacity(0.3))
-            Text("No copies yet")
+            Text("Clipboard is empty")
                 .font(.headline)
                 .foregroundStyle(.secondary)
             Text("Copy something to see it here")
@@ -231,11 +235,15 @@ struct ClipboardGridCard: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.white.opacity(isHovered ? 0.12 : 0.08))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-                )
+                .fill(OrbitNotchPalette.surface)
+                .opacity(isHovered ? 1 : 0.78)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(OrbitNotchPalette.signal.opacity(isHovered ? 0.9 : 0.45))
+                        .frame(width: 2, height: 19)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
         )
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(alignment: .topTrailing) {

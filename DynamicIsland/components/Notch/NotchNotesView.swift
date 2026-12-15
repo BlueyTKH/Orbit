@@ -54,7 +54,7 @@ struct NotchNotesView: View {
                 
                 if enableNotes {
                     Divider()
-                        .background(Color.white.opacity(0.15))
+                        .overlay(OrbitNotchPalette.rule)
                 }
             }
             
@@ -102,6 +102,7 @@ struct NotchNotesView: View {
             }
         }
         .frame(maxHeight: .infinity)
+        .foregroundStyle(OrbitNotchPalette.ink)
         .onAppear {
             updateLayoutState()
             syncWithAppleNotes()
@@ -490,9 +491,9 @@ struct NoteListView: View {
         VStack(spacing: 0) {
             // Header
             HStack {
-                Text("Notes")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                Label("Notes", systemImage: "note.text")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(OrbitNotchPalette.ink)
 
                 if enableAppleNotesSync {
                     Image(systemName: appleNotesSync.isSyncing ? "arrow.triangle.2.circlepath" : "apple.logo")
@@ -773,7 +774,8 @@ struct NoteRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.white.opacity(isHovered ? 0.12 : 0.08))
+                .fill(OrbitNotchPalette.surface)
+                .opacity(isHovered ? 1 : 0.78)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
                         .stroke(note.color.opacity(0.2), lineWidth: 1)

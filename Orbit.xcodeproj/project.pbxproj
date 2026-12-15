@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A2C58520DC8745B397A11501 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A2C58520DC8745B397A11503 /* Sparkle */; };
 		00DAF66DACCF9659B6581249 /* OrbitBatteryWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D9CC991F09C42CF68C60CF /* OrbitBatteryWidgets.swift */; };
 		47EE9D8D364A37DE17720C5C /* OrbitWidgets.appex in Embed Orbit Widgets */ = {isa = PBXBuildFile; fileRef = 69A70DEDD65A636610A86974 /* OrbitWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		63A78415C5726BE9C806EFAF /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47C39E67B09152F6665ED683 /* Cocoa.framework */; };
@@ -56,9 +57,13 @@
 		E86BBB001CAE373A2B4D6C61 /* OrbitBatterySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D48E35DDE1C4B2C9341085 /* OrbitBatterySnapshot.swift */; };
 		F1E2D3C4B5A6E7F8A9B0C1D2 /* JSONLUsageParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D6E7F8A9B0C1D2 /* JSONLUsageParserTests.swift */; };
 		F1E2D3C4B5A6E7F8A9B0C1D3 /* NotchFlowLowPowerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A6E7F8A9B0C1D4 /* NotchFlowLowPowerHelper.swift */; };
-		F3E4D5C6B7A8E9F0A1B2C3D4 /* NowPlayingTestClient in CopyFiles */ = {isa = PBXBuildFile; fileRef = F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		F5A6B7C8D9E0F1A2B3C4D5E6 /* NewAPIUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B7C8D9E0F1A2B3C4D5E6F7 /* NewAPIUsageTests.swift */; };
 		F910B9C812C7AEFE2293F7D2 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47C39E67B09152F6665ED683 /* Cocoa.framework */; };
+		F3E4D5C6B7A8E9F0A1B2C3D4 /* NowPlayingTestClient in CopyFiles */ = {isa = PBXBuildFile; fileRef = F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		E4BB0238370C300011000001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = E4BB0238370C300010000001 /* LICENSE */; };
+		E4BB0238370C300011000002 /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = E4BB0238370C300010000002 /* NOTICE */; };
+		E4BB0238370C300011000003 /* COPYRIGHT_ASSETS in Resources */ = {isa = PBXBuildFile; fileRef = E4BB0238370C300010000003 /* COPYRIGHT_ASSETS */; };
+		E4BB0238370C300011000004 /* TRADEMARKS in Resources */ = {isa = PBXBuildFile; fileRef = E4BB0238370C300010000004 /* TRADEMARKS */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -157,10 +162,14 @@
 		F1D9CC991F09C42CF68C60CF /* OrbitBatteryWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitBatteryWidgets.swift; sourceTree = "<group>"; };
 		F1E2D3C4B5A6E7F8A9B0C1D4 /* NotchFlowLowPowerHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LowPowerHelper/NotchFlowLowPowerHelper.swift; sourceTree = "<group>"; };
 		F1E2D3C4B5A6E7F8A9B0C1D5 /* NotchFlowLowPowerHelper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = NotchFlowLowPowerHelper; sourceTree = BUILT_PRODUCTS_DIR; };
-		F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = "compiled.mach-o.executable"; path = Contents/Helpers/NowPlayingTestClient; sourceTree = "<group>"; };
 		F4C1DD09EC134302938E84F6 /* MediaRemoteAdapter.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MediaRemoteAdapter.framework; path = Frameworks/MediaRemoteAdapter.framework; sourceTree = SOURCE_ROOT; };
 		F54406E72CD4987A00C7AFD9 /* Orbit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Orbit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F6B7C8D9E0F1A2B3C4D5E6F7 /* NewAPIUsageTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NewAPIUsageTests.swift; sourceTree = "<group>"; };
+		F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = "compiled.mach-o.executable"; path = Contents/Helpers/NowPlayingTestClient; sourceTree = "<group>"; };
+		E4BB0238370C300010000001 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = SOURCE_ROOT; };
+		E4BB0238370C300010000002 /* NOTICE */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE; sourceTree = SOURCE_ROOT; };
+		E4BB0238370C300010000003 /* COPYRIGHT_ASSETS */ = {isa = PBXFileReference; lastKnownFileType = text; path = COPYRIGHT_ASSETS; sourceTree = SOURCE_ROOT; };
+		E4BB0238370C300010000004 /* TRADEMARKS */ = {isa = PBXFileReference; lastKnownFileType = text; path = TRADEMARKS; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -235,6 +244,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A2C58520DC8745B397A11501 /* Sparkle in Frameworks */,
 				7EF10C122F817ECF004229A0 /* Accelerate.framework in Frameworks */,
 				7E1ADF1D2EA209B1001DA867 /* SkyLightWindow in Frameworks */,
 				7EE1D73F2E6B1E1200997219 /* IOKit.framework in Frameworks */,
@@ -331,7 +341,6 @@
 		8A5BBA1D30357EBF00E3B99D /* Recovered References */ = {
 			isa = PBXGroup;
 			children = (
-				F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */,
 				F1E2D3C4B5A6E7F8A9B0C1D4 /* NotchFlowLowPowerHelper.swift */,
 			);
 			name = "Recovered References";
@@ -359,6 +368,7 @@
 			isa = PBXGroup;
 			children = (
 				7EA69B1C2F5AE15C00EB2D16 /* Contents */,
+				F2E3D4C5B6A7E8F9A0B1C2D3 /* NowPlayingTestClient */,
 				7E8840D52E9A341F00C5CB8C /* LottieAnimations */,
 				7E81304F2E3FB42700E08F3F /* Frameworks */,
 				7E81303F2E3FB40500E08F3F /* mediaremote-adapter */,
@@ -487,6 +497,7 @@
 			);
 			name = NotchFlow;
 			packageProductDependencies = (
+				A2C58520DC8745B397A11503 /* Sparkle */,
 				14D032192C68F32E0096E6A1 /* LaunchAtLogin */,
 				B18654382C6F4990000B926A /* KeyboardShortcuts */,
 				9A987A0F2C73CA8D005CA465 /* Collections */,
@@ -530,6 +541,7 @@
 			mainGroup = F54406DE2CD4987A00C7AFD9;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				A2C58520DC8745B397A11502 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				F54407082CD4A23F00C7AFD9 /* XCRemoteSwiftPackageReference "swift-collections" */,
 				14D032182C68F32E0096E6A1 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */,
 				B18654372C6F4990000B926A /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
@@ -581,6 +593,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E4BB0238370C300011000001 /* LICENSE in Resources */,
+				E4BB0238370C300011000002 /* NOTICE in Resources */,
+				E4BB0238370C300011000003 /* COPYRIGHT_ASSETS in Resources */,
+				E4BB0238370C300011000004 /* TRADEMARKS in Resources */,
 				7E9918722EFDAE5B002EDFD5 /* MediaRemoteAdapter.framework in Resources */,
 				7E8130402E3FB40500E08F3F /* mediaremote-adapter.pl in Resources */,
 				7E6856482EA963FD00D261F5 /* Lock.json in Resources */,
@@ -750,7 +766,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = OrbitWidgets/OrbitWidgets.entitlements;
-				CURRENT_PROJECT_VERSION = 1727;
+				CURRENT_PROJECT_VERSION = 1761;
 				DEVELOPMENT_TEAM = 7BTPSB6L83;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OrbitWidgets/Info.plist;
@@ -760,7 +776,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 3.0.22;
+				MARKETING_VERSION = 3.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kayhsen.NotchFlow.BatteryWidgets;
 				PRODUCT_NAME = OrbitWidgets;
 				SDKROOT = macosx;
@@ -828,7 +844,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = OrbitWidgets/OrbitDevelopment.entitlements;
-				CURRENT_PROJECT_VERSION = 1727;
+				CURRENT_PROJECT_VERSION = 1761;
 				DEVELOPMENT_TEAM = 7BTPSB6L83;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OrbitWidgets/Info.plist;
@@ -838,7 +854,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 3.0.22;
+				MARKETING_VERSION = 3.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kayhsen.NotchFlow.dev.BatteryWidgets;
 				PRODUCT_NAME = OrbitWidgets;
 				SDKROOT = macosx;
@@ -886,6 +902,7 @@
 		F54406F42CD4987B00C7AFD9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -949,6 +966,7 @@
 		F54406F52CD4987B00C7AFD9 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1012,7 +1030,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1727;
+				CURRENT_PROJECT_VERSION = 1761;
 				DEVELOPMENT_ASSET_PATHS = "\"DynamicIsland/Preview Content\"";
 				DEVELOPMENT_TEAM = 7BTPSB6L83;
 				ENABLE_APP_SANDBOX = NO;
@@ -1056,7 +1074,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 3.0.22;
+				MARKETING_VERSION = 3.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kayhsen.NotchFlow.dev;
 				PRODUCT_MODULE_NAME = NotchFlow;
 				PRODUCT_NAME = Orbit;
@@ -1088,7 +1106,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1727;
+				CURRENT_PROJECT_VERSION = 1761;
 				DEVELOPMENT_ASSET_PATHS = "\"DynamicIsland/Preview Content\"";
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=macosx*]" = 7BTPSB6L83;
@@ -1133,7 +1151,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 3.0.22;
+				MARKETING_VERSION = 3.0.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kayhsen.NotchFlow;
 				PRODUCT_MODULE_NAME = NotchFlow;
 				PRODUCT_NAME = Orbit;
@@ -1214,6 +1232,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		A2C58520DC8745B397A11502 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.10.1;
+			};
+		};
 		146BC4352D366E9B0047C66A /* XCRemoteSwiftPackageReference "MacroVisionKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/TheBoredTeam/MacroVisionKit";
@@ -1297,6 +1323,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		A2C58520DC8745B397A11503 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A2C58520DC8745B397A11502 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
 		146BC4362D366E9B0047C66A /* MacroVisionKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 146BC4352D366E9B0047C66A /* XCRemoteSwiftPackageReference "MacroVisionKit" */;

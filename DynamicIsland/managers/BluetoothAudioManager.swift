@@ -2081,6 +2081,7 @@ class BluetoothAudioManager: ObservableObject {
         HUDSuppressionCoordinator.shared.suppressVolumeHUD(for: 1.5)
 
         Task { @MainActor in
+            AirPodsBatteryWarningManager.shared.replaceBanner(name: event.device.name, address: address, mode: event.mode)
             coordinator.toggleSneakPeek(
                 status: true,
                 type: .bluetoothAudio,

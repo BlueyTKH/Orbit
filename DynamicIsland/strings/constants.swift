@@ -17,5 +17,3 @@
  */
 
 import Foundation
-
-let sponsorPage = URL(string: "https://www.buymeacoffee.com/kryoscopic")!

@@ -4,7 +4,7 @@ The app plays one three-second sequence of offline 3D frames, then stops its tim
 
 ## AirPods 4: accepted product model
 
-The user approved the detailed replacement preview on 16 October 2026 ("much better"). AirPods 4 uses **AirPods 4 by Falah3D / 3dFalah**, **CC BY 4.0**:
+AirPods 4 uses **AirPods 4 by Falah3D / 3dFalah**, **CC BY 4.0**:
 
 - Original: https://sketchfab.com/3d-models/airpods-4-e44730974131402eb496352cab19c82e
 - Author: https://sketchfab.com/3dFalah
@@ -38,4 +38,4 @@ Historical proportion/presentation references for those original illustrations: 
 
 ## Frame contract
 
-Each AirPodsCase*.imageset is an 8×8 RGBA atlas: 64 frames of 192×258 pixels. Runtime artwork geometry is 16×21.6 points in Small and, since 2.3.51, 40×54 points in Expanded, inside the existing card/camera-safe lanes. NSCache holds two recently used families. Keep the model frameCount, tile count, crop orientation and renderer output synchronized. Battery-reading updates must not restart playback. Shared Atoll, Mac battery and notch/window animations are unrelated and must remain unchanged.
+Each AirPodsCase*.imageset is an 8×8 RGBA atlas: 64 frames of 192×258 pixels. Runtime artwork geometry is 16×21.6 points in Small and, since 2.3.51, 40×54 points in Expanded, inside the existing card/camera-safe lanes. NSCache holds two recently used families. Keep the model frameCount, tile count, crop orientation and renderer output synchronized. Battery-reading updates must not restart playback. Shared Orbit, Mac battery and notch/window animations are unrelated and must remain unchanged.

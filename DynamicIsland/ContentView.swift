@@ -117,6 +117,7 @@ struct ContentView: View {
     @Default(.fullBatteryHUDStyle) var fullBatteryHUDStyle
     
     // Dynamic sizing based on view type and graph count with smooth transitions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var briefingManager = NotchBriefingManager.shared
     @State private var briefingTapped = false
     @State private var briefingHover = false
@@ -142,10 +143,9 @@ struct ContentView: View {
         CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight)
     }
 
-    private var islandAirPodsConnection: AccessoryConnectionEvent? {
-        guard isIslandMode, vm.notchState == .closed, isBatteryHUDVisibleOnCurrentScreen,
-              let event = batteryModel.activeAccessoryConnection, event.kind == .airPods else { return nil }
-        return event
+    private var closedBatteryHUD: BatteryHUDPresentation? {
+        guard vm.notchState == .closed, isBatteryHUDVisibleOnCurrentScreen else { return nil }
+        return batteryModel.hudPresentation(lowStyle: lowBatteryHUDStyle, fullStyle: fullBatteryHUDStyle)
     }
 
     var dynamicNotchSize: CGSize {
@@ -153,16 +153,15 @@ struct ContentView: View {
             return report.surface(closed: briefingClosedSize, island: isIslandMode, detailed: briefingDetailed)
         }
         let baseSize = getOpenNotchSize(for: vm.screen)
+        if timerFinishedPresented && enableTimerFeature {
+            return TimerFinishedPopup.size(closed: briefingClosedSize, island: isIslandMode)
+        }
         if isIslandMode && vm.notchState == .closed {
             if isBreakEventVisible { return BreakReminderLayout.islandSize(phase: breakPhase) }
-            if let event = islandAirPodsConnection {
-                return AccessoryConnectionLayout.surface(closed: briefingClosedSize,
-                    style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact, kind: event.kind, island: true)
+            if let closedBatteryHUD {
+                return closedBatteryHUD.surface(closed: briefingClosedSize, island: true)
             }
             return CGSize(width: islandPresentation.width, height: islandPresentation.height)
-        }
-        if timerFinishedPresented && enableTimerFeature {
-            return TimerFinishedPopup.size(closed: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight))
         }
         if isBreakEventVisible {
             return BreakReminderLayout.size(phase: breakPhase, isOpen: vm.notchState == .open,
@@ -215,33 +214,10 @@ struct ContentView: View {
             return size
         }
         
-        // Handle battery HUD expansion sizing
-        if vm.notchState == .closed && 
-           coordinator.expandingView.show && 
-           coordinator.expandingView.type == .battery &&
-           isBatteryHUDVisibleOnCurrentScreen {
-            
-            if let kind = batteryModel.activeTemporaryHUDKind {
-                let style = resolvedBatteryNotificationStyle(for: kind)
-
-                if let event = batteryModel.activeAccessoryConnection {
-                    return AccessoryConnectionLayout.surface(closed: CGSize(width: vm.closedNotchSize.width,
-                        height: vm.effectiveClosedNotchHeight), style: style, kind: event.kind)
-                }
-                if batteryModel.activeAirPodsBatteryWarning != nil {
-                    return AirPodsBatteryWarningLayout.surface(closed: CGSize(width: vm.closedNotchSize.width,
-                        height: vm.effectiveClosedNotchHeight), style: style)
-                }
-
-                return BatteryTemporaryHUDLayout.surface(kind: kind, style: style,
-                    closed: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight))
-            }
+        if let closedBatteryHUD {
+            return closedBatteryHUD.surface(closed: briefingClosedSize, island: false)
         }
         
-        if coordinator.currentView == .timer {
-            return CGSize(width: baseSize.width, height: 250) // Extra height for timer presets
-        }
-
         if coordinator.currentView == .weather {
             return CGSize(width: baseSize.width, height: 250)
         }
@@ -262,7 +238,7 @@ struct ContentView: View {
         guard coordinator.currentView == .stats else {
             return inlineLyricsAdjustedNotchSize(
                 from: baseSize,
-                isHomeTabActive: coordinator.currentView == .home && vm.notchState == .open
+                view: vm.notchState == .open ? coordinator.currentView : nil
             )
         }
         
@@ -343,18 +319,29 @@ struct ContentView: View {
 
     // MARK: - Tab switch direction for smooth transitions
     
-    private var tabSwitchTransition: AnyTransition {
-        if coordinator.tabSwitchForward {
-            return .asymmetric(
-                insertion: .move(edge: .trailing).combined(with: .opacity),
-                removal: .move(edge: .leading).combined(with: .opacity)
-            )
-        } else {
-            return .asymmetric(
-                insertion: .move(edge: .leading).combined(with: .opacity),
-                removal: .move(edge: .trailing).combined(with: .opacity)
-            )
+    private var tabSwitchAnimation: Animation? {
+        guard !reduceMotion, vm.notchState == .open else { return nil }
+        switch coordinator.currentView {
+        case .shelf:
+            return .spring(duration: 0.40, bounce: 0.18)
+        case .home, .timer:
+            return .smooth(duration: 0.32)
+        case .stats:
+            return .smooth(duration: 0.34)
+        default:
+            return .smooth(duration: 0.30)
         }
+    }
+
+    private var tabSwitchTransition: AnyTransition {
+        guard !reduceMotion else { return .identity }
+        if [.home, .timer].contains(coordinator.currentView) { return .opacity }
+        let distance: CGFloat = coordinator.currentView == .stats ? 12 : 26
+        let direction: CGFloat = coordinator.tabSwitchForward ? 1 : -1
+        return .asymmetric(
+            insertion: .offset(x: direction * distance).combined(with: .opacity),
+            removal: .opacity
+        )
     }
     
     private var standardMediaControlsActive: Bool {
@@ -398,7 +385,7 @@ struct ContentView: View {
               !isBatteryHUDVisibleOnCurrentScreen
         else { return false }
 
-        // Atoll's 16pt outer inset keeps content clear of the rounded ends.
+        // The 16pt outer inset keeps content clear of the rounded ends.
         // Retain it for visible closed activities, not for the idle notch.
         // The standalone Caps Lock HUD was compact before the shared
         // closed-activity edge inset was restored. Its icon-only layout already
@@ -457,10 +444,10 @@ struct ContentView: View {
     private var closedLiveActivitySwapTransition: AnyTransition {
         .asymmetric(
             insertion: .opacity
-                .combined(with: .scale(scale: 0.965, anchor: .center))
+                .combined(with: .scale(scale: 0.965, anchor: .top))
                 .animation(.spring(response: 0.34, dampingFraction: 0.88)),
             removal: .opacity
-                .combined(with: .scale(scale: 0.92, anchor: .center))
+                .combined(with: .scale(scale: 0.92, anchor: .top))
                 .animation(.smooth(duration: 0.22))
         )
     }
@@ -478,7 +465,7 @@ struct ContentView: View {
             ? activeCornerRadiusInsets.opened.top
             : activeCornerRadiusInsets.closed.top
         let bottomRadius: CGFloat = isBreakEventVisible && vm.notchState == .closed && breakPhase.showsPreview
-            ? 32
+            ? 18
             : (vm.notchState == .open && Defaults[.cornerRadiusScaling])
                 ? activeCornerRadiusInsets.opened.bottom
                 : activeCornerRadiusInsets.closed.bottom
@@ -498,7 +485,8 @@ struct ContentView: View {
     /// Whether the current screen lacks a physical notch.
     private var isNonNotchScreen: Bool {
         guard let screen = NSScreen.screens.first(where: { $0.localizedName == currentScreenName }) else {
-            return true
+            // During display reconfiguration a missing screen is not evidence of a notchless display.
+            return false
         }
         return screen.safeAreaInsets.top <= 0
     }
@@ -524,6 +512,9 @@ struct ContentView: View {
             && vm.notchState == .closed
             && !isSneakPeekVisibleOnCurrentScreen
             && !isConnectivityHUDVisible
+            && !isCurrentScreenExpansionVisible
+            && !isBreakEventVisible
+            && !(enableTimerFeature && timerFinishedPresented)
             && visibleBriefing == nil
     }
 
@@ -598,7 +589,8 @@ struct ContentView: View {
             hasMusicMetadata: hasMusicMetadata,
             recordingIndicatorVisible: enableScreenRecordingDetection
                 && showRecordingIndicator
-                && recordingManager.isRecording
+                && recordingManager.isRecording,
+            keepsPausedTimerPairing: timerManager.isTimerActive && coordinator.timerLiveActivityEnabled
         )
     }
 
@@ -651,21 +643,8 @@ struct ContentView: View {
         recordingHUDLayout.extraHeight
     }
 
-    private var displayedBatteryHUDLevel: Int {
-        let resolvedLevel = batteryModel.activeTemporaryHUDLevelOverride
-            ?? Int(batteryModel.levelBattery.rounded())
-        return min(max(resolvedLevel, 0), 100)
-    }
-
-    private var displayedBatteryHUDUsesLowPowerMode: Bool {
-        batteryModel.activeTemporaryHUDLowPowerModeOverride ?? batteryModel.isInLowPowerMode
-    }
-
-
     private var activeClosedBatterySurfaceShape: AnyShape? {
-        guard vm.notchState == .closed else { return nil }
-        guard isBatteryHUDVisibleOnCurrentScreen else { return nil }
-        guard let kind = batteryModel.activeTemporaryHUDKind else { return nil }
+        guard let closedBatteryHUD else { return nil }
 
         if isDynamicIslandMode {
             let radius = dynamicIslandPillCornerRadiusInsets.opened
@@ -673,11 +652,15 @@ struct ContentView: View {
         } else {
             let topRadius = activeCornerRadiusInsets.closed.top
             let bottomRadius: CGFloat = {
-                switch resolvedBatteryNotificationStyle(for: kind) {
+                switch closedBatteryHUD.style {
                 case .compact:
                     return activeCornerRadiusInsets.closed.bottom
                 case .standard:
-                    return kind == .fullBattery ? 36 : 40
+                    switch closedBatteryHUD.content {
+                    case .accessory(let event) where event.kind == .airPods: return AccessoryConnectionLayout.airPodsCornerRadius
+                    case .macPower(.fullBattery, _, _, _): return 36
+                    default: return 40
+                    }
                 }
             }()
             return AnyShape(NotchShape(topCornerRadius: topRadius, bottomCornerRadius: bottomRadius))
@@ -701,13 +684,6 @@ struct ContentView: View {
         )
     }
 
-    private func resolvedBatteryNotificationStyle(for kind: BatteryTemporaryHUDKind) -> BatteryNotificationStyle {
-        BatteryTemporaryHUDPresentation.style(for: kind,
-            lowWarningOverride: batteryModel.activeTemporaryHUDStyleOverride,
-            lowDefault: lowBatteryHUDStyle, fullDefault: fullBatteryHUDStyle)
-    }
-
-
     /// Resolves the clip/content shape per-screen: pill on non-notch screens
     /// when dynamic island mode is active, standard notch shape otherwise.
     private var resolvedClipShape: AnyShape {
@@ -718,18 +694,21 @@ struct ContentView: View {
             return AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top,
                 bottomCornerRadius: briefingDetailed ? 26 : activeCornerRadiusInsets.closed.bottom))
         }
+        if timerFinishedPresented && enableTimerFeature {
+            return isIslandMode
+                ? AnyShape(DynamicIslandPillShape(cornerRadius: dynamicNotchSize.height / 2))
+                : AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top, bottomCornerRadius: 32))
+        }
         if isIslandMode && vm.notchState == .closed {
             if isBreakEventVisible {
-                return AnyShape(DynamicIslandPillShape(cornerRadius: breakPhase.showsPreview ? 20 : 14))
+                return AnyShape(DynamicIslandPillShape(cornerRadius: breakPhase.showsPreview ? 18 : 14))
+            }
+            if closedBatteryHUD != nil {
+                return AnyShape(DynamicIslandPillShape(cornerRadius: min(24, dynamicNotchSize.height / 2)))
             }
             return AnyShape(DynamicIslandPillShape(cornerRadius: islandPresentation.height / 2))
         }
 
-        if timerFinishedPresented && enableTimerFeature {
-            return isDynamicIslandMode
-                ? AnyShape(DynamicIslandPillShape(cornerRadius: 24))
-                : AnyShape(NotchShape(topCornerRadius: activeCornerRadiusInsets.closed.top, bottomCornerRadius: 32))
-        }
         if isConnectivityHUDVisible {
             if isDynamicIslandMode {
                 let radius: CGFloat = networkConnectivityManager.hudState == .noConnection ? 40 : 24
@@ -762,6 +741,7 @@ struct ContentView: View {
     private var mainLayoutBase: some View {
         // Keep the background/clip mounted when the conditional content swaps.
         ZStack(alignment: .top) { NotchLayout() }
+            .geometryGroup()
             .frame(alignment: .top)
             // Connectivity HUD metrics already describe the complete surface.
             // Applying the regular closed-notch inset here makes that surface
@@ -801,6 +781,7 @@ struct ContentView: View {
                         .frame(height: notchTopScreenBleedAmount)
                 }
             }
+            .modifier(BriefingMotion(reduced: reduceMotion, visible: visibleBriefing != nil, detailed: briefingDetailed))
             .compositingGroup()
             .shadow(
                 color: ((vm.notchState == .open || isHovering) && Defaults[.enableShadow])
@@ -814,32 +795,41 @@ struct ContentView: View {
             .padding(.bottom, isIslandMode ? dynamicIslandShadowInset : 0)
             .padding(.top, pillTopOffset)
             // Move the visible shell and its clip together with its contents.
-            .offset(x: menuBarClearanceOffset)
+            .offset(x: shellHorizontalOffset)
             .animation(.smooth(duration: 0.25), value: menuBarClearanceOffset)
+            .animation(reduceMotion || !timerManager.isTimerActive || vm.notchState != .closed
+                ? nil : .smooth(duration: 0.25), value: timerManager.formattedRemainingTime().count)
             .accessibilityIdentifier("NotchFlowNotch")
+    }
+
+    private var notchStateAnimation: Animation? {
+        guard !reduceMotion else { return nil }
+        if vm.notchState == .open {
+            return useModernCloseAnimation
+                ? .spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
+                : .spring.speed(1.2)
+        }
+        return useModernCloseAnimation
+            ? .spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)
+            : .timingCurve(0.30, 0, 0.25, 1, duration: 0.46)
+    }
+
+    private var notchContentTransition: AnyTransition {
+        if reduceMotion { return .identity }
+        if useModernCloseAnimation { return .opacity }
+        return .asymmetric(
+            insertion: .opacity,
+            removal: .offset(y: -12).combined(with: .opacity).animation(.easeOut(duration: 0.20))
+        )
     }
 
     private var configuredMainLayout: some View {
         mainLayoutBase
-            .conditionalModifier(!useModernCloseAnimation) { view in
-                let hoverAnimation = Animation.bouncy.speed(1.2)
-                let notchStateAnimation = Animation.spring.speed(1.2)
-                return view
-                    .animation(hoverAnimation, value: isHovering)
-                    .animation(notchStateAnimation, value: vm.notchState)
-                    .animation(.smooth, value: gestureProgress)
-                    .transition(.blurReplace.animation(.interactiveSpring(dampingFraction: 1.2)))
-            }
-            .conditionalModifier(useModernCloseAnimation) { view in
-                let hoverAnimation = Animation.bouncy.speed(1.2)
-                let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
-                let closeAnimation = Animation.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)
-                let notchAnimation = vm.notchState == .open ? openAnimation : closeAnimation
-                return view
-                    .animation(hoverAnimation, value: isHovering)
-                    .animation(notchAnimation, value: vm.notchState)
-                    .animation(.smooth, value: gestureProgress)
-            }
+            // When hover and the notch state change together, the inner
+            // animation owns the shell's geometry throughout the close.
+            .animation(notchStateAnimation, value: vm.notchState)
+            .animation(reduceMotion ? nil : .bouncy.speed(1.2), value: isHovering)
+            .animation(reduceMotion ? nil : .smooth, value: gestureProgress)
             .conditionalModifier(interactionsEnabled) { view in
                 view
                     .contentShape(resolvedClipShape)
@@ -992,34 +982,40 @@ struct ContentView: View {
     }
 
     private var rootCanvasSize: CGSize {
+        let opened = getOpenNotchSize(for: vm.screen)
         if visibleBriefing != nil {
-            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: opened)
         }
         if batteryModel.previewCanvasActive || batteryModel.accessoryCanvasActive {
-            return BatteryPreviewLayout.canvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return BatteryPreviewLayout.canvas(surface: dynamicNotchSize, opened: opened)
         }
         if (enableTimerFeature && (timerManager.isTimerActive || timerFinishedPresented))
             || (enableScreenRecordingDetection && showRecordingIndicator && recordingManager.isRecording) {
             // Keep the outer proposal steady while the existing shell spring
             // changes the visible recording HUD into the normal open content.
-            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: openNotchSize)
+            return recordingTransitionCanvas(surface: dynamicNotchSize, opened: opened)
         }
         guard breakTransitionActive else { return dynamicNotchSize }
         // Keep the SwiftUI coordinate space stable too. A fading child retains
         // its old local position when a constrained root suddenly widens.
-        return CGSize(width: max(openNotchSize.width, dynamicNotchSize.width),
-                      height: max(openNotchSize.height, dynamicNotchSize.height))
+        return CGSize(width: max(opened.width, dynamicNotchSize.width),
+                      height: max(opened.height, dynamicNotchSize.height))
     }
 
     private var rootBodyView: some View {
-        ZStack(alignment: .top) {
+        let canvas = rootCanvasSize
+        let closingCanvas = vm.closingCanvasSize
+        let width = max(canvas.width + (vm.notchState == .open ? 24 : 0), closingCanvas.map { $0.width + 24 } ?? 0)
+        let height = max(canvas.height + (vm.notchState == .open ? 12 : 0), closingCanvas.map { $0.height + 12 } ?? 0)
+        return ZStack(alignment: .top) {
             configuredMainLayout
         }
         .frame(
-            maxWidth: (rootCanvasSize.width + (vm.notchState == .open ? 24 : 0) + (isDynamicIslandMode ? dynamicIslandShadowInset * 2 : 0)).rounded(),
-            maxHeight: (rootCanvasSize.height + (vm.notchState == .open ? 12 : 0) + (isIslandMode ? 0 : notchTopScreenBleedAmount) + (isDynamicIslandMode ? pillTopOffset + dynamicIslandShadowInset * 2 : currentShadowPadding)).rounded(),
+            maxWidth: (width + (isDynamicIslandMode ? dynamicIslandShadowInset * 2 : 0)).rounded(),
+            maxHeight: (height + (isIslandMode ? 0 : notchTopScreenBleedAmount) + (isDynamicIslandMode ? pillTopOffset + dynamicIslandShadowInset * 2 : currentShadowPadding)).rounded(),
             alignment: .top
         )
+        .animation(tabSwitchAnimation, value: coordinator.currentView)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environmentObject(privacyManager)
         .background(dragDetector)
@@ -1284,9 +1280,6 @@ struct ContentView: View {
             }
             return .init(symbol: "wifi", title: title, width: 168)
         }
-        if timerFinishedPresented && enableTimerFeature {
-            return .init(symbol: "timer", title: "Timer finished", tint: .green, width: 164)
-        }
         if enableCapsLockIndicator && capsLockManager.isCapsLockActive {
             return .init(symbol: "capslock.fill", title: "Caps Lock", tint: .green, width: 120)
         }
@@ -1320,10 +1313,6 @@ struct ContentView: View {
                 ringProgress: Defaults[.timerShowsProgress] && Defaults[.timerProgressStyle] == .ring ? timerManager.progress : nil,
                 width: CompactIslandMetrics.timerWidth(characterCount: text.count))
         }
-        if isBatteryHUDVisibleOnCurrentScreen {
-            return .init(symbol: batteryModel.isCharging ? "battery.100percent.bolt" : "battery.100percent",
-                title: "Battery", trailing: "\(Int(batteryModel.levelBattery))%", tint: .green, width: 156)
-        }
         if enableReminderLiveActivity && reminderManager.isActive {
             return .init(symbol: "calendar.badge.clock", title: reminderManager.activeReminder?.event.title ?? "Upcoming reminder", tint: .orange, width: 180)
         }
@@ -1334,7 +1323,7 @@ struct ContentView: View {
             return .init(symbol: "paperplane", title: "LocalSend", tint: .blue, width: 148)
         }
         if enableDoNotDisturbDetection && showDoNotDisturbIndicator && islandFocusToastVisible {
-            return .init(symbol: "moon.fill", title: doNotDisturbManager.isDoNotDisturbActive ? "Focus on" : "Focus off", tint: .purple, width: 132)
+            return .init(symbol: "moon.fill", title: doNotDisturbManager.isDoNotDisturbActive ? "Focus on" : "Focus off", tint: .purple, width: 112)
         }
         if (Defaults[.enableCameraDetection] || Defaults[.enableMicrophoneDetection]) && privacyManager.hasAnyIndicator {
             return .init(symbol: "record.circle", title: "Camera / mic", tint: .orange, width: 156)
@@ -1366,15 +1355,89 @@ struct ContentView: View {
               NotchBriefingView(report: report, closed: briefingClosedSize, island: isIslandMode,
                   detailed: briefingDetailed, recording: recordingManager.isRecording && showRecordingIndicator)
                   .transition(.opacity)
+                  .onChange(of: briefingManager.presentationID, initial: true) { _, _ in
+                      briefingManager.setVisible(report, panel: ObjectIdentifier(vm))
+                  }
                   .accessibilityAction(named: Text("Show report details")) { briefingTapped.toggle() }
+          } else {
+              nonBriefingLayout()
+                  .transition(.opacity)
+          }
+      }
+
+    private var showsClosedBatteryCard: Bool {
+        closedBatteryHUD != nil
+    }
+
+    private var showsClosedDesktopToast: Bool {
+        isSneakPeekVisibleOnCurrentScreen && coordinator.sneakPeek.type == .desktop
+            && vm.notchState == .closed && !vm.hideOnClosed
+    }
+
+    private var isListeningModeSneak: Bool {
+        coordinator.sneakPeek.type == .bluetoothAudio && coordinator.sneakPeek.value == -1
+            && AirPodsListeningMode.fromHUDSymbol(coordinator.sneakPeek.icon) != nil
+    }
+
+    private var showsInlineActivityHUD: Bool {
+        let type = coordinator.sneakPeek.type
+        return isSneakPeekVisibleOnCurrentScreen && (Defaults[.inlineHUD] || isListeningModeSneak)
+            && ![.desktop, .music, .battery, .timer, .reminder].contains(type)
+            && (![.volume, .brightness, .backlight].contains(type) || vm.notchState == .closed)
+    }
+
+    private var showsStandaloneCapsLock: Bool {
+        vm.notchState == .closed && capsLockManager.isCapsLockActive && Defaults[.enableCapsLockIndicator]
+            && !vm.hideOnClosed && !lockScreenManager.isLocked
+    }
+
+    private func permitsClosedMusic(secondary: MusicSecondaryLiveActivity?) -> Bool {
+        if !isCurrentScreenExpansionVisible || currentScreenExpansionType == .music { return true }
+        switch secondary {
+        case .timer: return currentScreenExpansionType == .timer
+        case .reminder: return currentScreenExpansionType == .reminder
+        case .recording: return currentScreenExpansionType == .recording
+        case .focus: return currentScreenExpansionType == .doNotDisturb
+        default: return false
+        }
+    }
+
+    private var musicTimerWings: TimerSupplementMetrics.CameraWings? {
+        guard !isNonNotchScreen, vm.notchState == .closed, !coordinator.firstLaunch,
+              timerManager.isTimerActive, coordinator.timerLiveActivityEnabled, timerShowsCountdown,
+              visibleBriefing == nil, !(timerFinishedPresented && enableTimerFeature),
+              !isBreakEventVisible, !isConnectivityHUDVisible, !showsClosedBatteryCard,
+              !showsClosedDesktopToast, !showsInlineActivityHUD, !showsStandaloneCapsLock,
+              permitsClosedMusic(secondary: .timer),
+              closedMusicPairingEligible(hasActiveMusicSnapshot: hasActiveMusicSnapshotForClosedPairing) else { return nil }
+        let base = max(0, max(0, vm.effectiveClosedNotchHeight - 12) + gestureProgress / 2)
+        return .init(artwork: base, countdown: TimerSupplementMetrics.compactCountdownWingWidth(
+            text: timerManager.formattedRemainingTime(), hasRing: timerShowsProgress && timerProgressStyle == .ring
+        ))
+    }
+
+    private var shellHorizontalOffset: CGFloat {
+        musicTimerWings?.offset ?? menuBarClearanceOffset
+    }
+
+    private func batteryHUDCard(_ presentation: BatteryHUDPresentation, island: Bool) -> some View {
+        BatteryHUDCard(presentation: presentation, closed: briefingClosedSize, island: island,
+            topCornerRadius: island ? 0 : activeCornerRadiusInsets.closed.top)
+            .id(batteryModel.activeTemporaryHUDToken)
+    }
+
+    @ViewBuilder
+    private func nonBriefingLayout() -> some View {
+          if timerFinishedPresented && enableTimerFeature {
+              TimerFinishedPopup(closedSize: briefingClosedSize, island: isIslandMode,
+                  recording: recordingManager.isRecording && showRecordingIndicator,
+                  timerName: timerManager.timerName, onStop: { timerManager.stopTimer() })
+                  .transition(.opacity)
           } else if isIslandMode && vm.notchState == .closed && isBreakEventVisible {
               BreakReminderIslandView(phase: breakPhase)
                   .transition(.opacity)
-          } else if let event = islandAirPodsConnection {
-              AccessoryConnectionActivityView(event: event, style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact,
-                  closedNotchWidth: vm.closedNotchSize.width, baseHeight: vm.effectiveClosedNotchHeight,
-                  isDynamicIslandMode: true, topCornerRadius: 0)
-                  .id(batteryModel.activeTemporaryHUDToken)
+          } else if isIslandMode, let closedBatteryHUD {
+              batteryHUDCard(closedBatteryHUD, island: true)
                   .transition(.opacity)
           } else if isIslandMode && vm.notchState == .closed {
               islandPresentation
@@ -1383,9 +1446,6 @@ struct ContentView: View {
                   .accessibilityAddTraits(.isButton)
                   .accessibilityLabel("Open Orbit")
                   .accessibilityAction { openNotch() }
-          } else if timerFinishedPresented && enableTimerFeature {
-              TimerFinishedPopup(closedSize: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight))
-                  .transition(.opacity)
           } else if isBreakEventVisible {
               BreakReminderNotchLayout(phase: breakPhase)
                   // Preserve the outgoing preview's layout while its parent
@@ -1393,10 +1453,10 @@ struct ContentView: View {
                   .frame(width: vm.notchState == .closed ? BreakReminderLayout.size(
                       phase: breakPhase, isOpen: false,
                       closedSize: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight),
-                      openSize: openNotchSize).width : nil)
+                      openSize: getOpenNotchSize(for: vm.screen)).width : nil)
                   .transition(.opacity)
           } else {
-          VStack(alignment: .leading) {
+          VStack(alignment: .leading, spacing: vm.notchState == .closed ? 0 : nil) {
               VStack(alignment: .leading) {
                   if isConnectivityHUDVisible {
                       NetworkConnectivityHUD(
@@ -1412,90 +1472,26 @@ struct ContentView: View {
                       .padding(.top, 40)
                       Spacer()
                   } else {
-                        let hasMusicMetadata = !musicManager.songTitle.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines).isEmpty
-                            || !musicManager.artistName.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines).isEmpty
-                      let hasActiveMusicSnapshot = hasActiveClosedMusicSnapshot(
-                          isPlaying: musicManager.isPlaying,
-                          isPlayerIdle: musicManager.isPlayerIdle,
-                          hasMusicMetadata: hasMusicMetadata,
-                          recordingIndicatorVisible: enableScreenRecordingDetection
-                              && showRecordingIndicator
-                              && recordingManager.isRecording
-                      )
-                      let musicPairingEligible = closedMusicPairingEligible(hasActiveMusicSnapshot: hasActiveMusicSnapshot)
+                      let musicPairingEligible = closedMusicPairingEligible(hasActiveMusicSnapshot: hasActiveMusicSnapshotForClosedPairing)
                       let musicSecondary = resolveMusicSecondaryLiveActivity(isMusicPairingEligible: musicPairingEligible)
                       let activeSneakPeekStyle = resolvedSneakPeekStyle()
-                      let expansionMatchesSecondary: Bool = {
-                          guard let musicSecondary else { return false }
-                          switch musicSecondary {
-                          case .timer:
-                              return currentScreenExpansionType == .timer
-                          case .reminder:
-                              return currentScreenExpansionType == .reminder
-                          case .recording:
-                              return currentScreenExpansionType == .recording
-                          case .focus:
-                              return currentScreenExpansionType == .doNotDisturb
-                          case .capsLock:
-                              return false
-                          case .shelf:
-                              return false
-                          }
-                      }()
-                      let canShowMusicDuringExpansion = !isCurrentScreenExpansionVisible
-                          || currentScreenExpansionType == .music
-                          || expansionMatchesSecondary
-                      let isAirPodsListeningModeSneak = coordinator.sneakPeek.type == .bluetoothAudio
-                          && coordinator.sneakPeek.value == -1
-                          && AirPodsListeningMode.fromHUDSymbol(coordinator.sneakPeek.icon) != nil
+                      let isAirPodsListeningModeSneak = isListeningModeSneak
 
-                      if currentScreenExpansionType == .battery
-                            && isBatteryHUDVisibleOnCurrentScreen
-                            && vm.notchState == .closed
-                            && (Defaults[.showPowerStatusNotifications] || batteryModel.hasAccessoryHUD)
-                            && batteryModel.activeTemporaryHUDKind != nil {
-                        if let event = batteryModel.activeAccessoryConnection {
-                            AccessoryConnectionActivityView(event: event,
-                                style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact,
-                                closedNotchWidth: vm.closedNotchSize.width, baseHeight: vm.effectiveClosedNotchHeight,
-                                isDynamicIslandMode: isDynamicIslandMode,
-                                topCornerRadius: activeCornerRadiusInsets.closed.top)
-                                .id(batteryModel.activeTemporaryHUDToken)
-                        } else if let reading = batteryModel.activeAirPodsBatteryWarning {
-                            AirPodsLowBatteryActivityView(reading: reading,
-                                style: batteryModel.activeTemporaryHUDStyleOverride ?? .compact,
-                                closedNotchWidth: vm.closedNotchSize.width,
-                                baseHeight: vm.effectiveClosedNotchHeight,
-                                isDynamicIslandMode: isDynamicIslandMode,
-                                topCornerRadius: activeCornerRadiusInsets.closed.top)
-                                .id(batteryModel.activeTemporaryHUDToken)
-                        } else {
-                        BatteryTemporaryActivityView(
-                            kind: batteryModel.activeTemporaryHUDKind ?? .charging,
-                            batteryLevel: displayedBatteryHUDLevel,
-                            isLowPowerMode: displayedBatteryHUDUsesLowPowerMode,
-                            closedNotchWidth: vm.closedNotchSize.width,
-                            baseHeight: vm.effectiveClosedNotchHeight,
-                            isDynamicIslandMode: isDynamicIslandMode,
-                            topCornerRadius: activeCornerRadiusInsets.closed.top,
-                            styleOverride: batteryModel.activeTemporaryHUDKind.map { resolvedBatteryNotificationStyle(for: $0) },
-                            isCriticalWarning: batteryModel.activeTemporaryHUDIsCritical
-                        )
-                        .id(batteryModel.activeTemporaryHUDToken)
-                        }
-                      } else if isSneakPeekVisibleOnCurrentScreen && coordinator.sneakPeek.type == .desktop && vm.notchState == .closed && !vm.hideOnClosed {
+                      if let closedBatteryHUD {
+                          batteryHUDCard(closedBatteryHUD, island: false)
+                      } else if showsClosedDesktopToast {
                           DesktopSwitchLiveActivity(number: Int(coordinator.sneakPeek.value))
-                      } else if isSneakPeekVisibleOnCurrentScreen && coordinator.sneakPeek.type != .desktop && (Defaults[.inlineHUD] || isAirPodsListeningModeSneak) && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && (coordinator.sneakPeek.type != .timer) && (coordinator.sneakPeek.type != .reminder) && ((coordinator.sneakPeek.type != .volume && coordinator.sneakPeek.type != .brightness && coordinator.sneakPeek.type != .backlight) || vm.notchState == .closed) {
+                      } else if showsInlineActivityHUD {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(
                                   coordinator.sneakPeek.type == .capsLock
                                       ? AnyTransition.move(edge: .trailing).combined(with: .opacity)
                                       : AnyTransition.opacity
                               )
-                      } else if vm.notchState == .closed && capsLockManager.isCapsLockActive && Defaults[.enableCapsLockIndicator] && !vm.hideOnClosed && !lockScreenManager.isLocked {
+                      } else if showsStandaloneCapsLock {
                           InlineHUD(type: .constant(.capsLock), value: .constant(1.0), icon: .constant(""), hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(AnyTransition.move(edge: .trailing).combined(with: .opacity))
-                      } else if canShowMusicDuringExpansion && musicPairingEligible {
+                      } else if musicPairingEligible && permitsClosedMusic(secondary: musicSecondary) {
                           MusicLiveActivity(secondary: musicSecondary)
                               .id("closed-music-live-activity")
                               .transition(closedLiveActivitySwapTransition)
@@ -1620,18 +1616,16 @@ struct ContentView: View {
                       }
                   }
               }
-              .conditionalModifier(shouldFixSizeForSneakPeek()) { view in
-                  view
-                      .fixedSize()
-              }
+              .fixedSize(horizontal: shouldFixSizeForSneakPeek(), vertical: shouldFixSizeForSneakPeek())
               .pinnedLyrics(isVisible: pinnedLyricsVisible,
                   isContentHidden: isSneakPeekVisibleOnCurrentScreen || isConnectivityHUDVisible || isBreakEventVisible)
               .zIndex(2)
               
               ZStack {
                   if vm.notchState == .open {
-                      Group {
-                          switch coordinator.currentView {
+                      ZStack {
+                          Group {
+                              switch coordinator.currentView {
                               case .home:
                                   NotchHomeView(albumArtNamespace: albumArtNamespace)
                               case .weather:
@@ -1644,21 +1638,23 @@ struct ContentView: View {
                                   NotchStatsView()
                               case .llmUsage:
                                   NotchLLMUsageView()
-                            case .notes:
-                                NotchNotesView()
-                            case .clipboard:
-                                NotchClipboardView()
+                              case .notes:
+                                  NotchNotesView()
+                              case .clipboard:
+                                  NotchClipboardView()
+                              }
                           }
+                          .id(coordinator.currentView)
+                          .transition(tabSwitchTransition)
                       }
-                      .id(coordinator.currentView)
-                      .transition(tabSwitchTransition)
+                      .animation(tabSwitchAnimation, value: coordinator.currentView)
+                      .transition(notchContentTransition)
                   }
               }
               .zIndex(1)
               .allowsHitTesting(vm.notchState == .open)
               .blur(radius: abs(gestureProgress) > 0.3 ? min(abs(gestureProgress), 8) : 0)
               .opacity(abs(gestureProgress) > 0.3 ? min(abs(gestureProgress * 2), 0.8) : 1)
-              .animation(.smooth(duration: 0.3), value: coordinator.currentView)
           }
           .transition(breakTransitionActive ? .opacity : .identity)
           }
@@ -1733,14 +1729,16 @@ struct ContentView: View {
             Defaults[.enableSneakPeek] &&
             Defaults[.sneakPeekStyles] == .inline
         )
-        let rightWingWidth = resolvedRightWingWidth(
+        let timerWings = musicTimerWings
+        let leftWingWidth = timerWings?.leading ?? wingBaseWidth
+        let rightWingWidth = timerWings?.countdown ?? resolvedRightWingWidth(
             for: secondary,
             baseWidth: wingBaseWidth,
             centerBaseWidth: centerBaseWidth,
             notchHeight: notchContentHeight
         )
         let effectiveCenterWidth = inlineSneakPeekActive ? 380 : centerBaseWidth
-        let notchWidth = wingBaseWidth + effectiveCenterWidth + rightWingWidth
+        let notchWidth = leftWingWidth + effectiveCenterWidth + rightWingWidth
         let badgeBaseSize = max(13, artworkSize * 0.36)
         let badgeDisplaySize = badgeDisplaySize(for: secondary, baseSize: badgeBaseSize)
         let badgeOffset = badgeOverlayOffset(for: secondary, badgeSize: badgeDisplaySize)
@@ -1768,7 +1766,7 @@ struct ContentView: View {
                 }
                 .frame(width: artworkSize, height: artworkSize, alignment: .bottomTrailing)
             }
-            .frame(width: wingBaseWidth, height: notchContentHeight, alignment: .center)
+            .frame(width: leftWingWidth, height: notchContentHeight, alignment: .leading)
 
             Rectangle()
                 .fill(.black)
@@ -1822,7 +1820,8 @@ struct ContentView: View {
                     .clipped()
                 )
 
-            musicRightWing(for: secondary, notchHeight: notchContentHeight, trailingWidth: rightWingWidth)
+            musicRightWing(for: secondary, notchHeight: notchContentHeight, trailingWidth: rightWingWidth,
+                           compactTimer: timerWings != nil)
                 .frame(width: rightWingWidth, height: notchContentHeight, alignment: .center)
                 .contentShape(Rectangle())
                 .onHover { hovering in
@@ -1912,12 +1911,10 @@ struct ContentView: View {
     }
 
     private func timerCountdownWingWidth(baseWidth: CGFloat) -> CGFloat {
-        let padding: CGFloat = 18
-        let ringWidth: CGFloat = (timerShowsProgress && timerProgressStyle == .ring) ? 30 : 0
-        let spacing: CGFloat = (ringWidth > 0) ? 8 : 0
-        let countdownText = timerManager.formattedRemainingTime()
-        let countdownWidth = TimerSupplementMetrics.countdownFrameWidth(for: countdownText)
-        return max(baseWidth, padding + ringWidth + spacing + countdownWidth)
+        TimerSupplementMetrics.countdownWingWidth(
+            base: baseWidth, text: timerManager.formattedRemainingTime(),
+            hasRing: timerShowsProgress && timerProgressStyle == .ring
+        )
     }
 
     private func reminderRightWingWidth(for entry: ReminderLiveActivityManager.ReminderEntry, baseWidth: CGFloat, notchHeight: CGFloat, now: Date) -> CGFloat {
@@ -2017,7 +2014,8 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func musicRightWing(for secondary: MusicSecondaryLiveActivity?, notchHeight: CGFloat, trailingWidth: CGFloat) -> some View {
+    private func musicRightWing(for secondary: MusicSecondaryLiveActivity?, notchHeight: CGFloat, trailingWidth: CGFloat,
+                               compactTimer: Bool) -> some View {
         switch secondary {
         case .timer:
             MusicTimerSupplementView(
@@ -2026,7 +2024,8 @@ struct ContentView: View {
                 showsCountdown: timerShowsCountdown,
                 showsProgress: timerShowsProgress,
                 progressStyle: timerProgressStyle,
-                notchHeight: notchHeight
+                notchHeight: notchHeight,
+                compact: compactTimer
             )
         case .reminder(let entry):
             MusicReminderSupplementView(
@@ -2244,6 +2243,7 @@ struct ContentView: View {
     /// `.onDisappear` and from `vm.onViewTeardown` on window close. Idempotent.
     private func performViewTeardown() {
         briefingExitTask?.cancel()
+        briefingManager.setVisible(nil, panel: ObjectIdentifier(vm))
         briefingManager.setEligibility(false, panel: ObjectIdentifier(vm))
         briefingManager.setHover(false, panel: ObjectIdentifier(vm))
         statsManager.removeMonitoringSource(statsMonitoringSourceID)
@@ -2407,13 +2407,13 @@ struct ContentView: View {
                 triggerHapticIfAllowed()
             }
 
-            let shouldFocusTimerTab = enableTimerFeature && timerDisplayMode == .tab && timerManager.isTimerActive
+            let reopensForTimer = enableTimerFeature && timerDisplayMode == .tab && timerManager.isTimerActive
 
             guard vm.notchState == .closed,
                 !isSneakPeekVisibleOnCurrentScreen,
                 visibleBriefing == nil,
                 !isConnectivityHUDVisible,
-                (Defaults[.openNotchOnHover] || shouldFocusTimerTab) else { return }
+                (Defaults[.openNotchOnHover] || reopensForTimer) else { return }
 
             hoverTask = Task {
                 try? await Task.sleep(for: .seconds(Defaults[.minimumHoverDuration]))
@@ -2428,10 +2428,8 @@ struct ContentView: View {
                           !self.coordinator.isHoverOpenSuppressed,
                           (self.shouldHideUntilHover || self.isMouseOverClosedNotchHitArea()) else { return }
 
-                    if shouldFocusTimerTab {
-                        withAnimation(.smooth) {
-                            self.coordinator.currentView = .timer
-                        }
+                    if reopensForTimer && Defaults[.stayOnTimerTabAfterStarting] {
+                        self.coordinator.currentView = .timer
                     }
                     self.openNotch()
                 }
@@ -2466,14 +2464,14 @@ struct ContentView: View {
         if briefingContainsPointer(report) {
             briefingExitTask?.cancel()
             briefingExitTask = nil
-            if !briefingHover { withAnimation(.smooth(duration: 0.22)) { briefingHover = true } }
+            if !briefingHover { briefingHover = true }
         } else if briefingHover, briefingExitTask == nil {
             briefingExitTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled else { return }
                 briefingExitTask = nil
                 if let current = visibleBriefing, briefingContainsPointer(current) { return }
-                withAnimation(.smooth(duration: 0.22)) { briefingHover = false }
+                briefingHover = false
             }
         }
     }
@@ -2481,10 +2479,9 @@ struct ContentView: View {
     private func finishHoverExit() {
         withAnimation(.bouncy.speed(1.2)) {
             isHovering = false
-        }
-
-        if vm.notchState == .open && !shouldPreventAutoClose() {
-            vm.close()
+            if vm.notchState == .open && !shouldPreventAutoClose() {
+                vm.close()
+            }
         }
     }
 
@@ -2523,7 +2520,7 @@ struct ContentView: View {
         let frame = ClosedSurfaceHoverGeometry.frame(
             screenFrame: screen.frame, fallbackSize: fallback,
             renderedSize: renderedClosedSurfaceSize,
-            horizontalOffset: menuBarClearanceOffset, topInset: pillTopOffset
+            horizontalOffset: shellHorizontalOffset, topInset: pillTopOffset
         )
         return ClosedSurfaceHoverGeometry.contains(location, in: frame)
     }
@@ -2554,6 +2551,7 @@ struct ContentView: View {
             lyricsEnabled: enableLyrics,
             pinEnabled: pinLyricsWhenClosed,
             surfaceEligible: vm.notchState == .closed && !vm.hideOnClosed
+                && !isBatteryHUDVisibleOnCurrentScreen && !isConnectivityHUDVisible
                 && !lockScreenManager.isLocked && musicManager.isPlaying,
             availability: musicManager.lyricsAvailability
         )
@@ -3074,6 +3072,7 @@ private struct MusicTimerSupplementView: View {
     let showsProgress: Bool
     let progressStyle: TimerProgressStyle
     let notchHeight: CGFloat
+    let compact: Bool
 
     private var clampedProgress: Double {
         min(max(timerManager.progress, 0), 1)
@@ -3096,7 +3095,7 @@ private struct MusicTimerSupplementView: View {
     }
 
     private var countdownFrameWidth: CGFloat {
-        TimerSupplementMetrics.countdownFrameWidth(for: countdownText)
+        compact ? countdownTextWidth : TimerSupplementMetrics.countdownFrameWidth(for: countdownText)
     }
 
     private var timerNameFrameWidth: CGFloat {
@@ -3284,7 +3283,26 @@ private typealias MusicSupplementFont = NSFont
 private typealias MusicSupplementFont = UIFont
 #endif
 
-private enum TimerSupplementMetrics {
+enum TimerSupplementMetrics {
+    struct CameraWings {
+        let artwork: CGFloat
+        let countdown: CGFloat
+        // Keep only the artwork and a small camera gutter on the left.
+        var leading: CGFloat { artwork + 6 }
+        // Translate the compact shell so its empty lane clears the hardware.
+        var offset: CGFloat { (countdown - leading) / 2 }
+    }
+
+    static func countdownWingWidth(base: CGFloat, text: String, hasRing: Bool) -> CGFloat {
+        max(base, 18 + (hasRing ? 38 : 0) + countdownFrameWidth(for: text))
+    }
+
+    static func compactCountdownWingWidth(text: String, hasRing: Bool) -> CGFloat {
+        // Match the supplement's 2pt trailing inset and its optional 30pt ring
+        // with 8pt spacing. Leave a 6pt gutter after the camera.
+        countdownTextWidth(for: text) + 8 + (hasRing ? 38 : 0)
+    }
+
     static func countdownTextWidth(for text: String) -> CGFloat {
         // Measure with a fully monospaced font (matching the `.monospaced` design used
         // to render) so hour-format times like 1:00:00 aren't under-measured and clipped.
@@ -3292,7 +3310,7 @@ private enum TimerSupplementMetrics {
     }
 
     static func countdownFrameWidth(for text: String) -> CGFloat {
-        max(countdownTextWidth(for: text) + 16, 72)
+        max(countdownTextWidth(for: text) + 16, countdownTextWidth(for: "1:00:00") + 16)
     }
 
     static func timerNameFrameWidth(for text: String) -> CGFloat {
@@ -3429,8 +3447,8 @@ struct CompactIslandView: View {
                     }
             }
             if !title.isEmpty {
-                Text(title).font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
+                Text(title).font(OrbitNotchPalette.label)
+                    .foregroundStyle(OrbitNotchPalette.ink).lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 0)
             if let visualizer { visualizer }
@@ -3456,7 +3474,7 @@ struct CompactIslandView: View {
             HStack(spacing: 6) {
                 IslandControlGlyph(control: control, compact: true)
                 Text(control.title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(OrbitNotchPalette.label)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer(minLength: 0)

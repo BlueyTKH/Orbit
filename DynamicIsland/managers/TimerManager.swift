@@ -39,6 +39,10 @@ class TimerManager: ObservableObject {
     @Published var activePresetId: UUID?
     @Published private(set) var activeSource: TimerSource = .none
     
+    var isCountingDown: Bool {
+        isTimerActive && !isPaused && !isOvertime && !isFinished
+    }
+
     // Timer progress (0.0 to 1.0, or >1.0 for overtime)
     var progress: Double {
         guard totalDuration > 0 else { return 0.0 }

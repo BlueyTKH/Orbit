@@ -19,45 +19,21 @@
 import Defaults
 import SwiftUI
 
-struct StatsCard<Content: View>: View {
+struct OrbitStatsDetailSection<Content: View>: View {
     let title: String
-    let padding: CGFloat
-    let background: Color
-    let cornerRadius: CGFloat
-    let content: Content
-    
-    init(
-        title: String,
-        padding: CGFloat = 16,
-        background: Color = Color(nsColor: .windowBackgroundColor).opacity(0.65),
-        cornerRadius: CGFloat = 12,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        self.padding = padding
-        self.background = background
-        self.cornerRadius = cornerRadius
-        self.content = content()
-    }
-    
+    @ViewBuilder let content: Content
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
+            Rectangle().fill(OrbitNotchPalette.rule).frame(height: 1)
+                .accessibilityHidden(true)
             Text(title)
-                .font(.headline)
-                .foregroundStyle(.primary)
-            
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(OrbitNotchPalette.signal)
+                .accessibilityAddTraits(.isHeader)
             content
         }
-        .padding(padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(background)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.05), lineWidth: 0.5)
-        )
     }
 }
 
@@ -71,223 +47,52 @@ struct CPUUsageDashboard: View {
     let idleColor: Color
     let temperature: CPUTemperatureMetrics
     let frequency: CPUFrequencyMetrics?
-    
-    var body: some View {
-        let usageSection = VStack(alignment: .leading, spacing: 12) {
-            Text("Usage")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            DetailRow(color: systemColor.opacity(0.95), label: String(localized: "System"), value: StatsFormatting.percentage(breakdown.system))
-            DetailRow(color: userColor.opacity(0.95), label: String(localized: "User"), value: StatsFormatting.percentage(breakdown.user))
-            DetailRow(color: idleColor.opacity(0.7), label: String(localized: "Idle"), value: StatsFormatting.percentage(breakdown.idle))
-            DetailRow(color: nil, label: String(localized: "stats_resource_active", defaultValue: "Active"), value: StatsFormatting.percentage(breakdown.activeUsage))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        
-        let systemSection = VStack(alignment: .leading, spacing: 10) {
-            Text("System")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            DetailRow(color: nil, label: String(localized: "Logical cores"), value: "\(max(coreCount, 1))")
-            DetailRow(color: nil, label: String(localized: "Uptime"), value: StatsFormatting.abbreviatedDuration(uptime))
-            Divider().padding(.vertical, 4)
-            DetailRow(color: nil, label: String(localized: "Load 1m"), value: String(format: "%.2f", loadAverage.oneMinute))
-            DetailRow(color: nil, label: String(localized: "Load 5m"), value: String(format: "%.2f", loadAverage.fiveMinutes))
-            DetailRow(color: nil, label: String(localized: "Load 15m"), value: String(format: "%.2f", loadAverage.fifteenMinutes))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
 
-        let primaryGauges = CPUSensorGaugeGroup(
-            breakdown: breakdown,
-            temperature: temperature,
-            frequency: frequency,
-            systemColor: systemColor,
-            userColor: userColor,
-            idleColor: idleColor,
-            usageTint: userColor,
-            temperatureTint: Color(red: 0.98, green: 0.53, blue: 0.18)
-        )
-        .frame(maxWidth: .infinity, alignment: .center)
-        
-        return ViewThatFits(in: .horizontal) {
-            VStack(alignment: .leading, spacing: 20) {
-                primaryGauges
-                usageSection
-                Divider().padding(.vertical, 4)
-                systemSection
-            }
-            HStack(alignment: .top, spacing: 28) {
-                primaryGauges
-                    .frame(maxWidth: .infinity, alignment: .center)
-                usageSection
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                systemSection
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-}
-
-private struct CPUSensorGaugeGroup: View {
-    let breakdown: CPULoadBreakdown
-    let temperature: CPUTemperatureMetrics
-    let frequency: CPUFrequencyMetrics?
-    let systemColor: Color
-    let userColor: Color
-    let idleColor: Color
-    let usageTint: Color
-    let temperatureTint: Color
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 18) {
-            CPUTemperatureGauge(temperature: temperature.celsius, tint: temperatureTint, size: 78, lineWidth: 8)
-                .frame(maxWidth: .infinity)
-            CPUSegmentDonut(
-                breakdown: breakdown,
-                systemColor: systemColor,
-                userColor: userColor,
-                idleColor: idleColor,
-                diameter: 118,
-                lineWidth: 13
-            )
-            .frame(width: 118, height: 118)
-            .frame(maxWidth: .infinity)
-            CPUFrequencyGauge(frequency: frequency, tint: usageTint, size: 78, lineWidth: 8)
-                .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-    }
-}
-
-private struct CPUTemperatureGauge: View {
-    let temperature: Double?
-    let tint: Color
-    var size: CGFloat = 84
-    var lineWidth: CGFloat = 9
     @Default(.cpuTemperatureUnit) private var temperatureUnit
-    private var maxTemperature: Double {
-        temperatureUnit == .celsius ? 110 : 230
-    }
 
     var body: some View {
-        CircularGaugeView(
-            title: String(localized: "Temperature"),
-            value: normalizedValue,
-            tint: tint,
-            centerPrimaryText: centerPrimary,
-            subtitle: nil,
-            size: size,
-            lineWidth: lineWidth
-        )
-    }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    DetailRow(color: systemColor, label: String(localized: "System"), value: StatsFormatting.percentage(breakdown.system))
+                    DetailRow(color: userColor, label: String(localized: "User"), value: StatsFormatting.percentage(breakdown.user))
+                    DetailRow(color: idleColor, label: String(localized: "Idle"), value: StatsFormatting.percentage(breakdown.idle))
+                }
 
-    private var displayTemperature: Double? {
-        guard let temperature else { return nil }
-        return temperatureUnit == .celsius ? temperature : temperature * 9.0 / 5.0 + 32.0
-    }
-
-    private var normalizedValue: Double {
-        guard let displayTemperature, maxTemperature > 0 else { return 0 }
-        return min(max(displayTemperature / maxTemperature, 0), 1)
-    }
-
-    private var centerPrimary: String {
-        guard let displayTemperature else { return "—" }
-        return String(format: "%.0f%@", displayTemperature, temperatureUnit.symbol)
-    }
-}
-
-private struct CPUFrequencyGauge: View {
-    let frequency: CPUFrequencyMetrics?
-    let tint: Color
-    var size: CGFloat = 84
-    var lineWidth: CGFloat = 9
-
-    var body: some View {
-        CircularGaugeView(
-            title: String(localized: "Frequency"),
-            value: normalizedValue,
-            tint: tint,
-            centerPrimaryText: centerPrimary,
-            centerSecondaryText: frequency != nil ? "GHz" : nil,
-            subtitle: subtitle,
-            size: size,
-            lineWidth: lineWidth
-        )
-    }
-
-    private var normalizedValue: Double {
-        guard let frequency else { return 0 }
-        let candidateMax = frequency.maxOverallGHz > 0 ? frequency.maxOverallGHz : frequency.overallGHz
-        let denominator = max(candidateMax, 1.0)
-        return min(max(frequency.overallGHz / denominator, 0), 1)
-    }
-
-    private var centerPrimary: String {
-        guard let frequency else { return "—" }
-        return String(format: "%.1f", frequency.overallGHz)
-    }
-
-    private var subtitle: String? {
-        guard let frequency else { return nil }
-        var components: [String] = []
-        if let eValue = frequency.eCoreGHz {
-            components.append("E \(String(format: "%.1f", eValue))")
-        }
-        if let pValue = frequency.pCoreGHz {
-            components.append("P \(String(format: "%.1f", pValue))")
-        }
-        return components.isEmpty ? nil : components.joined(separator: " • ")
-    }
-}
-
-private struct CPUSegmentDonut: View {
-    let breakdown: CPULoadBreakdown
-    let systemColor: Color
-    let userColor: Color
-    let idleColor: Color
-    var diameter: CGFloat = 132
-    var lineWidth: CGFloat = 14
-    
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(idleColor.opacity(0.3), lineWidth: lineWidth)
-                .frame(width: diameter, height: diameter)
-            CPUUsageRing(
-                breakdown: breakdown,
-                systemColor: systemColor,
-                userColor: userColor,
-                lineWidth: lineWidth
-            )
-            .frame(width: diameter, height: diameter)
-            VStack(spacing: 4) {
-                Text(StatsFormatting.percentage(breakdown.activeUsage))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(String(localized: "stats_resource_active", defaultValue: "Active"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    DetailRow(color: OrbitNotchPalette.amber, label: String(localized: "Temperature"), value: temperatureText)
+                    DetailRow(color: userColor, label: String(localized: "Frequency"), value: frequencyText)
+                    DetailRow(color: nil, label: String(localized: "Logical cores"), value: "\(max(coreCount, 1))")
+                }
             }
+
+            DetailRow(color: nil, label: String(localized: "Uptime"), value: StatsFormatting.abbreviatedDuration(uptime))
+            if let frequency, frequency.eCoreGHz != nil || frequency.pCoreGHz != nil {
+                HStack(spacing: 18) {
+                    if let efficiency = frequency.eCoreGHz {
+                        DetailRow(color: nil, label: "E", value: formatGHz(efficiency))
+                    }
+                    if let performance = frequency.pCoreGHz {
+                        DetailRow(color: nil, label: "P", value: formatGHz(performance))
+                    }
+                }
+            }
+            LoadAverageRow(loadAverage: loadAverage)
         }
     }
-}
 
-struct CPUUsageRing: View {
-    let breakdown: CPULoadBreakdown
-    let systemColor: Color
-    let userColor: Color
-    var lineWidth: CGFloat = 14
-    
-    var body: some View {
-        let segments = breakdown.normalizedSegments
-        ZStack {
-            if segments.system > 0 {
-                RingArc(start: 0, end: segments.system, color: systemColor, lineWidth: lineWidth)
-            }
-            if segments.user > 0 {
-                RingArc(start: segments.system, end: segments.system + segments.user, color: userColor, lineWidth: lineWidth)
-            }
-        }
+    private var temperatureText: String {
+        guard let celsius = temperature.celsius else { return "—" }
+        let value = temperatureUnit == .celsius ? celsius : celsius * 9 / 5 + 32
+        return String(format: "%.0f%@", value, temperatureUnit.symbol)
+    }
+
+    private var frequencyText: String {
+        frequency.map { formatGHz($0.overallGHz) } ?? "—"
+    }
+
+    private func formatGHz(_ value: Double) -> String {
+        String(format: "%.1f GHz", value)
     }
 }
 
@@ -435,7 +240,7 @@ private struct CPUCoreUsageCell: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+                .fill(.black.opacity(0.18))
         )
     }
 }
@@ -500,8 +305,8 @@ struct CPUProcessList: View {
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                ForEach(visibleProcesses) { process in
-                    CPUProcessRow(process: process, accentColor: accentColor)
+                ForEach(Array(visibleProcesses.enumerated()), id: \.element.pid) { index, process in
+                    CPUProcessRow(process: process, rank: index + 1, accentColor: accentColor)
                     if process.id != visibleProcesses.last?.id {
                         Divider().padding(.leading, 32)
                     }
@@ -513,11 +318,17 @@ struct CPUProcessList: View {
 
 struct CPUProcessRow: View {
     let process: ProcessStats
+    let rank: Int
     let accentColor: Color
     
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9) {
+            Text(rank, format: .number)
+                .font(OrbitNotchPalette.caption.monospacedDigit())
+                .foregroundStyle(OrbitNotchPalette.quietInk)
+                .frame(width: 18, alignment: .trailing)
             iconView
+                .accessibilityHidden(true)
                 .frame(width: 24, height: 24)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
@@ -541,8 +352,9 @@ struct CPUProcessRow: View {
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundColor(accentColor)
         }
+        .accessibilityElement(children: .combine)
     }
-    
+
     private var iconView: some View {
         Group {
             if let icon = process.icon {

@@ -42,13 +42,16 @@ struct AirDropView: View {
     }
     
     var dropArea: some View {
-        Rectangle()
-            .fill(.white.opacity(0.1))
-            .opacity(0.5)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+        OrbitShelfSurface(targeted: vm.dropZoneTargeting)
             .overlay {
                 ZStack {
-                    dropLabel
+                    VStack(spacing: 0) {
+                        OrbitShelfHeader(title: "Quick Share", symbol: "arrow.up.right") {
+                            Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
+                        }
+                        .padding(.top, 7)
+                        dropLabel.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
 
                     // Switch button in the top-right for quick-share settings
                     VStack {
@@ -142,12 +145,22 @@ struct AirDropView: View {
     }
     
     var dropLabel: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "airplayaudio")
-            Text("AirDrop")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                Image(systemName: "airplayaudio")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(OrbitNotchPalette.signal)
+                    .accessibilityHidden(true)
+                Text("AirDrop")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+            }
+            Text(vm.dropZoneTargeting ? "Release for AirDrop" : "Drop or choose files")
+                .font(OrbitNotchPalette.caption)
+                .foregroundStyle(OrbitNotchPalette.quietInk)
         }
-        .foregroundStyle(.gray)
-        .font(.system(.headline, design: .rounded))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .foregroundStyle(OrbitNotchPalette.ink)
         .contentShape(Rectangle())
         .onTapGesture {
             trigger = .init()

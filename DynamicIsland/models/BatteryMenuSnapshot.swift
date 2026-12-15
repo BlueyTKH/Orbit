@@ -44,6 +44,9 @@ struct BatteryMenuSnapshot: Equatable, Sendable {
         return batteryWatts > 0 ? "Into the battery" : "From the battery"
     }
     mutating func updatePower(from reading: Self) {
+        if pluggedIn != reading.pluggedIn || charging != reading.charging || full != reading.full {
+            eta = nil
+        }
         level = reading.level
         pluggedIn = reading.pluggedIn
         charging = reading.charging

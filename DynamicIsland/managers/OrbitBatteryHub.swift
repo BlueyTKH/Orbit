@@ -54,13 +54,16 @@ import CryptoKit
             current.append(.init(id: "mac", name: Host.current().localizedName ?? "This Mac", symbol: "laptopcomputer",
                 level: level, charging: power.charging, connected: true, observedAt: now, detail: power.state))
         }
-        for pod in BluetoothAudioManager.shared.airPodsBatteryReadings() {
+        let bluetooth = BluetoothAudioManager.shared
+        let proThirdAddresses = Set(bluetooth.connectedDevices.filter { $0.deviceType == .airpodsPro3 }.map(\.address))
+        for pod in bluetooth.airPodsBatteryReadings() {
+            let symbol = proThirdAddresses.contains(pod.address) ? "airpods.pro.gen3" : pod.symbol
             let components: [(String, Int?, Bool)] = pod.left != nil || pod.right != nil
                 ? [("Left", pod.left, pod.leftCharging), ("Right", pod.right, pod.rightCharging)]
                 : [("", pod.main, pod.mainCharging)]
             for (part, level, charging) in components where level != nil {
                 current.append(.init(id: Self.id(pod.address + ":" + part), name: pod.name + (part.isEmpty ? "" : " · " + part),
-                    symbol: pod.symbol, level: level, charging: charging, connected: true,
+                    symbol: symbol, level: level, charging: charging, connected: true,
                     observedAt: pod.observedAt, detail: part.isEmpty ? "AirPods" : part + " earbud"))
             }
         }
@@ -104,7 +107,7 @@ import CryptoKit
             return value
         }
         if devices != merged { devices = merged }
-        let signature = merged.map { "\($0.id):\($0.level ?? -1):\($0.charging):\($0.connected):\($0.widgetAccent ?? "")" }.joined(separator: "|")
+        let signature = merged.map { "\($0.id):\($0.symbol):\($0.level ?? -1):\($0.charging):\($0.connected):\($0.widgetAccent ?? "")" }.joined(separator: "|")
         let reload = signature != lastSignature && now.timeIntervalSince(lastReload) > 60
         if reload { lastReload = now; lastSignature = signature }
         let snapshot = OrbitBatterySnapshot(writtenAt: now, devices: merged)

@@ -23,11 +23,12 @@ func hasActiveClosedMusicSnapshot(
     isPlaying: Bool,
     isPlayerIdle: Bool,
     hasMusicMetadata: Bool,
-    recordingIndicatorVisible: Bool
+    recordingIndicatorVisible: Bool,
+    keepsPausedTimerPairing: Bool = false
 ) -> Bool {
     if isPlaying { return true }
     if recordingIndicatorVisible { return false }
-    return !isPlayerIdle && hasMusicMetadata
+    return hasMusicMetadata && (!isPlayerIdle || keepsPausedTimerPairing)
 }
 
 func isClosedMusicPairingEligible(

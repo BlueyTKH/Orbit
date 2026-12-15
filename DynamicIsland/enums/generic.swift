@@ -159,22 +159,6 @@ enum SliderColorEnum: String, CaseIterable, Defaults.Serializable {
     }
 }
 
-enum LockScreenGlassStyle: String, CaseIterable, Defaults.Serializable, Identifiable {
-    case liquid = "Liquid Glass"
-    case frosted = "Frosted Glass"
-    
-    var id: String { rawValue }
-    
-    var localizedName: String {
-        switch self {
-        case .liquid:
-            return String(localized: "Liquid Glass")
-        case .frosted:
-            return String(localized: "Frosted Glass")
-        }
-    }
-}
-
 enum LockScreenGlassCustomizationMode: String, CaseIterable, Defaults.Serializable, Identifiable {
     case standard = "Standard"
     case customLiquid = "Custom Liquid"
@@ -191,22 +175,6 @@ enum LockScreenGlassCustomizationMode: String, CaseIterable, Defaults.Serializab
                 return String(localized: "Standard")
             case .customLiquid:
                 return String(localized: "Custom Liquid")
-        }
-    }
-}
-
-enum LockScreenTimerSurfaceMode: String, CaseIterable, Defaults.Serializable, Identifiable {
-    case classic = "Classic"
-    case glass = "Glass"
-
-    var id: String { rawValue }
-    
-    var localizedName: String {
-        switch self {
-        case .classic:
-            return String(localized: "Classic")
-        case .glass:
-            return String(localized: "Glass")
         }
     }
 }

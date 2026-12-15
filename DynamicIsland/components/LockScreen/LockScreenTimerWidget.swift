@@ -29,10 +29,6 @@ struct LockScreenTimerWidget: View {
 
     @ObservedObject private var animator: LockScreenTimerWidgetAnimator
     @ObservedObject private var timerManager = TimerManager.shared
-    @Default(.lockScreenTimerGlassStyle) private var timerGlassStyle
-    @Default(.lockScreenTimerGlassCustomizationMode) private var timerGlassCustomizationMode
-    @Default(.lockScreenTimerLiquidGlassVariant) private var timerGlassVariant
-    @Default(.lockScreenTimerWidgetUsesBlur) private var timerGlassModeIsGlass
     @Default(.timerPresets) private var timerPresets
     @Default(.lockScreenTimerWidgetWidth) private var widgetWidth
     @Default(.lockScreenWidgetAppearance) private var appearance
@@ -90,70 +86,40 @@ struct LockScreenTimerWidget: View {
         )
     }
 
-    private var timerSurfaceMode: LockScreenTimerSurfaceMode {
-        timerGlassModeIsGlass ? .glass : .classic
-    }
-
-    private var usesGlassBackground: Bool {
-        timerSurfaceMode == .glass
-    }
-
-    private var usesCustomLiquidGlass: Bool {
-        guard usesGlassBackground else { return false }
-        return timerGlassStyle == .liquid && timerGlassCustomizationMode == .customLiquid
-    }
-
-    private var usesStandardLiquidGlass: Bool {
-        guard usesGlassBackground else { return false }
-        guard timerGlassStyle == .liquid else { return false }
-        if #available(macOS 26.0, *) {
-            return timerGlassCustomizationMode == .standard
-        }
+    private var usesLiquidGlass: Bool {
+        if #available(macOS 26.0, *) { return true }
         return false
     }
 
-    @ViewBuilder
     private var widgetBackground: some View {
-        if usesGlassBackground {
-            if usesCustomLiquidGlass {
-                customLiquidBackground
-            } else if timerGlassStyle == .liquid {
-                standardLiquidBackground
-            } else {
-                frostedBackground
+        liquidBackground
+            .overlay(alignment: .top) {
+                if #available(macOS 26.0, *) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, accentColor.opacity(0.65), .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 80, height: 1)
+                        .padding(.top, 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var liquidBackground: some View {
+        if #available(macOS 26.0, *) {
+            LiquidGlassBackground(cornerRadius: Self.cornerRadius) {
+                Color.black.opacity(0.12)
             }
         } else {
-            classicBackground
-        }
-    }
-
-    @ViewBuilder
-    private var standardLiquidBackground: some View {
-        if #available(macOS 26.0, *) {
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .glassEffect(
-                    .clear.tint(accentColor.opacity(0.18)).interactive(),
-                    in: .rect(cornerRadius: Self.cornerRadius)
-                )
-        } else {
             frostedBackground
-        }
-    }
-
-    private var customLiquidBackground: some View {
-        LiquidGlassBackground(variant: timerGlassVariant, cornerRadius: Self.cornerRadius) {
-            Color.black.opacity(0.12)
         }
     }
 
     private var frostedBackground: some View {
         RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             .fill(.ultraThinMaterial)
-    }
-
-    private var classicBackground: some View {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-            .fill(appearance.usesLightGlyphs ? Color.black.opacity(0.65) : Color.white.opacity(0.7))
     }
 
     private var widgetSize: CGSize {
@@ -179,13 +145,25 @@ struct LockScreenTimerWidget: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack(alignment: .center, spacing: 0) {
-                controlButtons
-                    .padding(.trailing, 12)
-
-                Spacer()
-
-                countdownSection
-                    .padding(.leading, 12)
+                if usesLiquidGlass {
+                    countdownSection
+                        .padding(.trailing, 12)
+                    Spacer(minLength: 0)
+                    controlButtons
+                        .background {
+                            Capsule()
+                                .fill(appearance.primary(opacity: 0.10))
+                                .padding(-5)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                } else {
+                    controlButtons
+                        .padding(.trailing, 12)
+                    Spacer()
+                    countdownSection
+                        .padding(.leading, 12)
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -234,7 +212,13 @@ struct LockScreenTimerWidget: View {
     }
 
     private var countdownSection: some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        let liquid = usesLiquidGlass
+        return VStack(alignment: liquid ? .leading : .trailing, spacing: 0) {
+            if liquid {
+                Text(timerManager.isOvertime ? "Overtime" : timerManager.isPaused ? "Paused" : "Timer")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(appearance.primary(opacity: 0.76))
+            }
             Text(countdownText)
                 .font(countdownFont)
                 .monospacedDigit()
@@ -243,7 +227,7 @@ struct LockScreenTimerWidget: View {
                 .animation(.smooth(duration: 0.25), value: timerManager.remainingTime)
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: liquid ? .leading : .trailing)
         }
         .frame(width: countdownFrameWidth, alignment: .center)
         .padding(.trailing, 2)

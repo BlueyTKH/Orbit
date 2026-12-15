@@ -28,6 +28,14 @@
 	<string>Orbit reads battery levels from Bluetooth devices you choose to track. It scans briefly and does not record audio or send device data to a server.</string>
 	<key>OrbitReleaseName</key>
 	<string>Public</string>
+	<key>SUFeedURL</key>
+	<string>$(ORBIT_UPDATE_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(ORBIT_UPDATE_PUBLIC_KEY)</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict/>

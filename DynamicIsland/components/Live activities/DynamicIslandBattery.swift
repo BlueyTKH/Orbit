@@ -530,10 +530,11 @@ private extension BatteryTemporaryHUDKind {
     func metrics(
         style: BatteryNotificationStyle,
         closedNotchWidth: CGFloat,
-        baseHeight: CGFloat
+        baseHeight: CGFloat,
+        island: Bool
     ) -> BatteryTemporaryHUDMetrics {
         let surface = BatteryTemporaryHUDLayout.surface(kind: self, style: style,
-            closed: CGSize(width: closedNotchWidth, height: baseHeight))
+            closed: CGSize(width: closedNotchWidth, height: baseHeight), island: island)
         let compactBaseRadius = max(baseHeight / 2, 16)
         let compactTopRadius = max(12, compactBaseRadius - 4)
 
@@ -617,18 +618,21 @@ private struct BatteryCompactStatusRow: View {
             }
             .padding(.horizontal, BatteryCompactWarningLayout.outerPadding)
         } else {
-            // Preserve the existing Charging and Full Battery compact rows.
-            HStack {
+            HStack(spacing: 8) {
                 Text(verbatim: title)
-                    .font(.system(size: 14))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundColor(.white.opacity(0.8))
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(BatteryCompactWarningLayout.minimumLabelScale)
+                Spacer(minLength: 0)
                 HStack(spacing: 6) {
                     Text("\(batteryLevel)%")
-                        .font(.system(size: 14))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(tint)
                     batteryIndicator
                 }
+                .fixedSize()
             }
             .padding(.horizontal, 16)
         }
@@ -656,7 +660,31 @@ private struct BatteryCompactStatusRow: View {
     }
 }
 
-/// Uses the Mac battery HUD shell and camera-safe compact row without changing them.
+struct BatteryHUDCard: View {
+    let presentation: BatteryHUDPresentation
+    let closed: CGSize
+    let island: Bool
+    let topCornerRadius: CGFloat
+
+    var body: some View {
+        switch presentation.content {
+        case .accessory(let event):
+            AccessoryConnectionActivityView(event: event, style: presentation.style,
+                closedNotchWidth: closed.width, baseHeight: closed.height,
+                isDynamicIslandMode: island, topCornerRadius: topCornerRadius)
+        case .airPodsWarning(let reading):
+            AirPodsLowBatteryActivityView(reading: reading, style: presentation.style,
+                closedNotchWidth: closed.width, baseHeight: closed.height,
+                isDynamicIslandMode: island, topCornerRadius: topCornerRadius)
+        case .macPower(let kind, let level, let lowPowerMode, let critical):
+            BatteryTemporaryActivityView(kind: kind, batteryLevel: level, isLowPowerMode: lowPowerMode,
+                closedNotchWidth: closed.width, baseHeight: closed.height,
+                isDynamicIslandMode: island, topCornerRadius: topCornerRadius,
+                styleOverride: presentation.style, isCriticalWarning: critical)
+        }
+    }
+}
+
 struct AirPodsLowBatteryActivityView: View {
     let reading: AirPodsBatteryReading
     let style: BatteryNotificationStyle
@@ -673,15 +701,19 @@ struct AirPodsLowBatteryActivityView: View {
             bottomCornerRadius: style == .compact ? max(baseHeight / 2, 16) : 40))
     }
     var body: some View {
-        let size = AirPodsBatteryWarningLayout.surface(closed: CGSize(width: closedNotchWidth, height: baseHeight), style: style)
+        let size = AirPodsBatteryWarningLayout.surface(closed: CGSize(width: closedNotchWidth, height: baseHeight),
+            style: style, island: isDynamicIslandMode)
         Group {
-            if style == .compact {
+            if style == .compact && isDynamicIslandMode {
+                CompactIslandView(symbol: reading.symbol, title: reading.lowSide.expandedTitle,
+                    trailing: "\(reading.listeningLevel ?? 0)%", tint: .red, width: size.width, height: size.height)
+            } else if style == .compact {
                 BatteryCompactStatusRow(title: reading.lowSide.compactTitle, batteryLevel: reading.listeningLevel ?? 0,
                     tint: .red, cameraGap: closedNotchWidth, animateWarning: true)
                     .frame(height: baseHeight)
             } else {
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: baseHeight)
+                    if !isDynamicIslandMode { Color.clear.frame(height: baseHeight) }
                     HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
@@ -707,8 +739,8 @@ struct AirPodsLowBatteryActivityView: View {
                             .frame(width: 36).fixedSize()
                             .modifier(BatteryEventGlyphMotion(enabled: true, warning: true))
                     }
-                    .padding(.horizontal, 32)
-                    .frame(height: 75)
+                    .padding(.horizontal, isDynamicIslandMode ? 20 : 32)
+                    .frame(height: isDynamicIslandMode ? size.height : 75)
                 }
             }
         }
@@ -739,7 +771,7 @@ struct BatteryTemporaryActivityView: View {
     @State private var connectorOpacity: Double = 1
 
     private var style: BatteryNotificationStyle {
-        BatteryTemporaryHUDPresentation.style(for: kind, lowWarningOverride: styleOverride,
+        styleOverride ?? BatteryTemporaryHUDPresentation.style(for: kind, lowWarningOverride: nil,
             lowDefault: lowBatteryHUDStyle, fullDefault: fullBatteryHUDStyle)
     }
 
@@ -747,7 +779,8 @@ struct BatteryTemporaryActivityView: View {
         kind.metrics(
             style: style,
             closedNotchWidth: closedNotchWidth,
-            baseHeight: baseHeight
+            baseHeight: baseHeight,
+            island: isDynamicIslandMode
         )
     }
 
@@ -799,12 +832,12 @@ struct BatteryTemporaryActivityView: View {
                 title: compactTitle,
                 batteryLevel: batteryLevel,
                 tint: batteryTint,
-                cameraGap: closedNotchWidth
+                cameraGap: isDynamicIslandMode ? nil : closedNotchWidth
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         } else {
             VStack {
-                Spacer()
+                if !isDynamicIslandMode { Spacer() }
 
                 HStack {
                     VStack(alignment: .leading, spacing: kind == .lowBattery ? 2 : 3) {
@@ -814,14 +847,15 @@ struct BatteryTemporaryActivityView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .layoutPriority(1)
 
-                    Spacer()
+                    Spacer(minLength: isDynamicIslandMode ? 4 : nil)
 
                     standardIndicator
                         .fixedSize()
                 }
-                .padding(.leading, kind == .lowBattery ? 40 : 35)
-                .padding(.trailing, kind == .lowBattery ? 45 : 40)
-                .padding(.bottom, 20)
+                .padding(.leading, isDynamicIslandMode ? 18 : kind == .lowBattery ? 40 : 35)
+                .padding(.trailing, isDynamicIslandMode ? 18 : kind == .lowBattery ? 45 : 40)
+                .padding(.bottom, isDynamicIslandMode ? 0 : 20)
+                .frame(maxHeight: isDynamicIslandMode ? .infinity : nil)
             }
         }
     }
@@ -876,7 +910,7 @@ struct BatteryTemporaryActivityView: View {
             Text("Your Mac is connected to power.")
                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7))
-                .lineLimit(1)
+                .lineLimit(isDynamicIslandMode ? 2 : 1)
         case .lowBattery:
             if isCriticalWarning {
                 Text("Connect power now. Your Mac may shut down soon.")
@@ -904,24 +938,24 @@ struct BatteryTemporaryActivityView: View {
                 Text(verbatim: String(localized: "It is recommended to charge your Mac."))
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
                     .foregroundStyle(.gray.opacity(0.72))
-                    .lineLimit(1)
+                    .lineLimit(isDynamicIslandMode ? 2 : 1)
             }
         case .fullBattery:
             Text(verbatim: String(localized: "Your Mac is fully charged."))
                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .foregroundStyle(.gray.opacity(0.6))
                 .fontWeight(.medium)
-                .lineLimit(1)
+                .lineLimit(isDynamicIslandMode ? 2 : 1)
         case .lowPowerDisabled:
             Text(verbatim: String(localized: "Normal battery performance."))
                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .foregroundStyle(.gray.opacity(0.72))
-                .lineLimit(1)
+                .lineLimit(isDynamicIslandMode ? 2 : 1)
         case .unplugged:
             Text(verbatim: String(localized: "Your Mac is now running on battery power."))
                 .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .foregroundStyle(.gray.opacity(0.72))
-                .lineLimit(1)
+                .lineLimit(isDynamicIslandMode ? 2 : 1)
         }
     }
 
@@ -931,7 +965,7 @@ struct BatteryTemporaryActivityView: View {
         case .charging:
             magSafeIndicator
         case .lowBattery:
-            if isLowPowerMode {
+            if isLowPowerMode && !isCriticalWarning {
                 yellowLowIndicator
             } else {
                 redLowIndicator

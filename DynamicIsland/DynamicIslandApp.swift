@@ -28,6 +28,7 @@ struct OrbitApp: App {
     init() { OrbitDataMigration.prepare() }
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Default(.menubarIcon) var showMenuBarIcon
+    @ObservedObject private var updates = OrbitUpdates.shared
     @Environment(\.openWindow) var openWindow
 
     var body: some Scene {
@@ -35,6 +36,8 @@ struct OrbitApp: App {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
+            Button("Check for Updates…", action: updates.checkForUpdates)
+                .disabled(!updates.canCheckForUpdates)
             Divider()
             Button("Restart Orbit") {
                 guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return }
@@ -62,6 +65,10 @@ struct OrbitApp: App {
 
     @CommandsBuilder
     var commands: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…", action: updates.checkForUpdates)
+                .disabled(!updates.canCheckForUpdates)
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") {
                 SettingsWindowController.shared.showWindow()
@@ -109,6 +116,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var onboardingWindowController: NSWindowController?
     private var cancellables = Set<AnyCancellable>()
     private var breakResizeWorkItem: DispatchWorkItem?
+    private var tabResizeWorkItem: DispatchWorkItem?
     private var wasPresentingBreak = false
     private var windowsHiddenForLock = false
     private var optionalShortcutHandlersRegistered = false
@@ -507,7 +515,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         } else { return }
         for (screen, panel) in entries {
             let target = adjustedSizeForScreen(size, screen: screen)
-            let ordinaryCanvas = adjustedSizeForScreen(addShadowPadding(to: openNotchSize), screen: screen)
+            let ordinaryCanvas = adjustedSizeForScreen(addShadowPadding(to: getOpenNotchSize(for: screen.localizedName)), screen: screen)
             let envelope = CGSize(width: max(panel.frame.width, target.width, ordinaryCanvas.width),
                                   height: max(panel.frame.height, target.height, ordinaryCanvas.height))
             resizeWindow(panel, on: screen, to: envelope, animated: false)
@@ -515,6 +523,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateWindowSizeForTabSwitch() {
+        tabResizeWorkItem?.cancel()
+        tabResizeWorkItem = nil
         if BreakReminderManager.shared.phase != .idle || breakResizeWorkItem != nil
             || (Defaults[.enableScreenRecordingDetection] && Defaults[.showRecordingIndicator]
                 && ScreenRecordingManager.shared.isRecording)
@@ -523,6 +533,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let requiredSize = calculateRequiredNotchSize()
+        if hasOpenNotchPanel && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            // Make space for a larger incoming page up front and delay any
+            // shrink until the outgoing page has cleared the shell.
+            let release = DispatchWorkItem { [weak self] in
+                self?.tabResizeWorkItem = nil
+                self?.updateWindowSizeIfNeeded()
+            }
+            tabResizeWorkItem = release
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: release)
+        }
         resizeWindows(to: requiredSize, animated: false, force: true)
     }
     
@@ -610,34 +630,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
            (Defaults[.showPowerStatusNotifications] || BatteryStatusViewModel.shared.hasAccessoryHUD) {
             
             let batteryModel = BatteryStatusViewModel.shared
-            if let kind = batteryModel.activeTemporaryHUDKind {
-                let closedNotchHeight = vm.effectiveClosedNotchHeight
-                let closedNotchWidth = vm.closedNotchSize.width
-                
-                let style = BatteryTemporaryHUDPresentation.style(for: kind,
-                    lowWarningOverride: batteryModel.activeTemporaryHUDStyleOverride,
-                    lowDefault: Defaults[.lowBatteryHUDStyle], fullDefault: Defaults[.fullBatteryHUDStyle])
-
-                if let event = batteryModel.activeAccessoryConnection {
-                    return addShadowPadding(to: AccessoryConnectionLayout.surface(
-                        closed: CGSize(width: closedNotchWidth, height: closedNotchHeight), style: style, kind: event.kind))
-                }
-                if batteryModel.activeAirPodsBatteryWarning != nil {
-                    return addShadowPadding(to: AirPodsBatteryWarningLayout.surface(
-                        closed: CGSize(width: closedNotchWidth, height: closedNotchHeight), style: style))
-                }
-
-                return addShadowPadding(to: BatteryTemporaryHUDLayout.surface(kind: kind, style: style,
-                    closed: CGSize(width: closedNotchWidth, height: closedNotchHeight)))
+            if let presentation = batteryModel.hudPresentation(lowStyle: Defaults[.lowBatteryHUDStyle],
+                fullStyle: Defaults[.fullBatteryHUDStyle]) {
+                return addShadowPadding(to: presentation.surface(
+                    closed: CGSize(width: vm.closedNotchSize.width, height: vm.effectiveClosedNotchHeight),
+                    island: shouldUseDynamicIslandMode(for: vm.screen)))
             }
         }
         
         var baseSize = openNotchSize
         
         // Use a consistent height for different view types
-        if coordinator.currentView == .timer {
-            baseSize.height = 250 // Extra space for timer presets
-        } else if coordinator.currentView == .weather {
+        if coordinator.currentView == .weather {
             baseSize.height = 250
         } else if coordinator.currentView == .notes {
             let preferredHeight = coordinator.notesLayoutState.preferredHeight
@@ -649,7 +653,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         baseSize = inlineLyricsAdjustedNotchSize(
             from: baseSize,
-            isHomeTabActive: coordinator.currentView == .home
+            view: coordinator.currentView
         )
 
         let adjustedContentSize = statsAdjustedNotchSize(
@@ -726,7 +730,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return adjusted
     }
 
-    func ensureWindowSize(_ size: CGSize, animated: Bool, force: Bool = false) {
+    func ensureWindowSize(_ size: CGSize, for model: DynamicIslandViewModel, animated: Bool, force: Bool = false) {
         if BatteryStatusViewModel.shared.previewCanvasActive || BatteryStatusViewModel.shared.accessoryCanvasActive {
             reserveBreakTransitionEnvelope(for: size)
             return
@@ -735,7 +739,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             updateWindowSizeIfNeeded()
             return
         }
-        resizeWindows(to: size, animated: animated, force: force)
+        if Defaults[.showOnAllDisplays] {
+            guard let screen = viewModels.first(where: { $0.value === model })?.key,
+                  let panel = windows[screen] else { return }
+            resizeWindow(panel, on: screen, to: adjustedSizeForScreen(size, screen: screen), animated: animated)
+        } else {
+            resizeWindows(to: size, animated: animated, force: force)
+        }
     }
 
     private func resizeWindows(to size: CGSize, animated: Bool, force: Bool) {
@@ -743,7 +753,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if Defaults[.showOnAllDisplays] {
             for (screen, window) in windows {
-                let screenSize = adjustedSizeForScreen(size, screen: screen)
+                let openSize = viewModels[screen].flatMap { $0.notchState == .open ? addShadowPadding(to: $0.notchSize) : nil }
+                let required = CGSize(width: max(size.width, openSize?.width ?? 0),
+                                      height: max(size.height, openSize?.height ?? 0))
+                let screenSize = adjustedSizeForScreen(required, screen: screen)
                 // A window can drift while keeping the same size. The callee
                 // compares the full target frame and skips a true no-op.
                 resizeWindow(window, on: screen, to: screenSize, animated: animated)
@@ -763,8 +776,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func resizeWindow(_ window: NSWindow, on screen: NSScreen, to size: CGSize, animated: Bool) {
+        let model = window === self.window ? vm : viewModels[screen]
+        let availableSize: CGSize
+        if model?.closingCanvasSize != nil || (tabResizeWorkItem != nil && model?.notchState == .open) {
+            availableSize = CGSize(width: max(size.width, window.frame.width),
+                                   height: max(size.height, window.frame.height))
+        } else {
+            availableSize = size
+        }
         let targetFrame = DynamicIslandWindow.anchoredFrame(
-            size: size, screenFrame: screen.frame,
+            size: availableSize, screenFrame: screen.frame,
             topBleed: notchTopScreenBleed(for: screen.localizedName)
         )
 
@@ -773,6 +794,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // transaction. Avoiding that no-op matters during hover/click opens.
         guard window.frame != targetFrame else { return }
         window.setFrame(targetFrame, display: true)
+    }
+
+    func refreshNotchWindowAfterClose() {
+        updateWindowSizeIfNeeded()
     }
 
     private func shouldAnimateResize(for newSize: CGSize) -> Bool {
@@ -784,7 +809,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Unit tests load the model without starting live collectors or panels.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         #endif
-        if !AppRuntimeEnvironment.isUITesting { NotchBriefingManager.shared.start(app: self) }
+        if !AppRuntimeEnvironment.isUITesting {
+            OrbitUpdates.shared.start()
+            OrbitClock.shared.start()
+            NotchBriefingManager.shared.start(app: self)
+        }
         BatteryMenuBarController.shared.start()
         OrbitBatteryHub.shared.start()
         NearbyBatteryManager.shared.start()

@@ -63,11 +63,7 @@ enum BriefingSchedule {
     static let weatherIntervals = [10, 15, 30, 60, 120, 240]
     static let glanceDuration: TimeInterval = 10
 
-    static let glanceChoices = [6, 10, 15, 20]
-
-    static func canRetryWeather(shownFor seconds: TimeInterval) -> Bool {
-        seconds >= 0 && seconds < 3
-    }
+    static let glanceChoices = [6, 10, 15, 20, 30, 60]
 
     static func hoverFrame(screen: CGRect, surface: CGSize, inset: CGFloat, expanded: Bool) -> CGRect {
         let bounds = CGRect(x: screen.midX - surface.width / 2, y: screen.maxY - inset - surface.height,
@@ -97,24 +93,37 @@ enum BriefingSchedule {
 final class NotchBriefingManager: ObservableObject {
     static let shared = NotchBriefingManager()
 
+    private(set) var presentationID = UUID()
     @Published private(set) var report: NotchBriefing?
     @Published private(set) var previewStatus: String?
     private weak var app: AppDelegate?
     private var eligiblePanels = Set<ObjectIdentifier>()
     private var scheduleTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
-    private var deadline: Date?
+    private var visiblePanels = Set<ObjectIdentifier>()
+    private var subscriptions = Set<AnyCancellable>()
+    private var suspended = Set<Notification.Name>()
+    private var scheduledWeather = false
+    private var glanceComplete = false
     private var hoveredPanels = Set<ObjectIdentifier>()
     private var preparing = false
     private var retryWeatherAfter = Date.distantPast
-    private var retryableWeather: (weather: LockScreenWeatherSnapshot, shown: Date)?
-    private var weatherRetry: (weather: LockScreenWeatherSnapshot, until: Date)?
-
     var suppressesBacklight: Bool { report != nil && !LockScreenManager.isLockedSnapshot }
 
     func start(app: AppDelegate) {
         self.app = app
         guard scheduleTask == nil else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        for (pause, resume) in [(NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification),
+                                (NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification),
+                                (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification)] {
+            center.publisher(for: pause).sink { [weak self] _ in
+                self?.suspend(for: pause)
+            }.store(in: &subscriptions)
+            center.publisher(for: resume).sink { [weak self] _ in
+                self?.resume(from: pause)
+            }.store(in: &subscriptions)
+        }
         scheduleTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled {
                 await self.checkSchedule()
@@ -123,16 +132,21 @@ final class NotchBriefingManager: ObservableObject {
         }
     }
 
+    func suspend(for reason: Notification.Name) {
+        suspended.insert(reason)
+        dismiss()
+    }
+
+    func resume(from reason: Notification.Name) {
+        suspended.remove(reason)
+    }
+
     func setEligibility(_ eligible: Bool, panel: ObjectIdentifier) {
         if eligible { eligiblePanels.insert(panel) }
         else {
             eligiblePanels.remove(panel)
+            setVisible(nil, panel: panel)
             guard eligiblePanels.isEmpty, report != nil else { return }
-            let now = Date()
-            if !LockScreenManager.isLockedSnapshot, let active = retryableWeather,
-               BriefingSchedule.canRetryWeather(shownFor: now.timeIntervalSince(active.shown)) {
-                weatherRetry = (active.weather, now.addingTimeInterval(120))
-            }
             dismiss()
         }
     }
@@ -140,14 +154,15 @@ final class NotchBriefingManager: ObservableObject {
     func setHover(_ hovering: Bool, panel: ObjectIdentifier) {
         if hovering, report != nil { hoveredPanels.insert(panel) }
         else { hoveredPanels.remove(panel) }
-        if hoveredPanels.isEmpty, let deadline, Date() >= deadline { dismiss() }
+        if hoveredPanels.isEmpty && glanceComplete { dismiss() }
     }
 
     func dismiss() {
         expiryTask?.cancel()
         expiryTask = nil
-        deadline = nil
-        retryableWeather = nil
+        visiblePanels.removeAll()
+        glanceComplete = false
+        scheduledWeather = false
         hoveredPanels.removeAll()
         if report != nil { report = nil }
     }
@@ -168,12 +183,11 @@ final class NotchBriefingManager: ObservableObject {
     }
 
     private var canPresent: Bool {
-        !LockScreenManager.isLockedSnapshot && !eligiblePanels.isEmpty
+        suspended.isEmpty && !LockScreenManager.isLockedSnapshot && !eligiblePanels.isEmpty
     }
 
     private func checkSchedule() async {
         if LockScreenManager.isLockedSnapshot {
-            weatherRetry = nil
             if report != nil { dismiss() }
             return
         }
@@ -183,12 +197,6 @@ final class NotchBriefingManager: ObservableObject {
             lastShown: Defaults[.lastMorningBriefing], minutesAfterMidnight: Defaults[.morningBriefingTime],
             calendar: .current) {
             await showMorning(scheduled: true)
-        } else if let retry = weatherRetry {
-            weatherRetry = nil
-            if Defaults[.enableWeatherBriefing], now < retry.until {
-                present(.weather(retry.weather))
-                Defaults[.lastWeatherBriefing] = now
-            }
         } else if Defaults[.enableWeatherBriefing], now >= retryWeatherAfter,
                   BriefingSchedule.weatherIsDue(now: now, lastShown: Defaults[.lastWeatherBriefing],
                     minutes: Defaults[.weatherBriefingInterval]) {
@@ -204,12 +212,7 @@ final class NotchBriefingManager: ObservableObject {
             return false
         }
         guard canPresent, !scheduled || Defaults[.enableWeatherBriefing] else { return false }
-        present(.weather(weather))
-        if scheduled {
-            let shown = Date()
-            retryableWeather = (weather, shown)
-            Defaults[.lastWeatherBriefing] = shown
-        }
+        present(.weather(weather), scheduledWeather: scheduled)
         return true
     }
 
@@ -230,17 +233,38 @@ final class NotchBriefingManager: ObservableObject {
         if scheduled { Defaults[.lastMorningBriefing] = Date() }
     }
 
-    private func present(_ next: NotchBriefing) {
+    func present(_ next: NotchBriefing, scheduledWeather: Bool = false) {
         dismiss()
         app?.prepareNotchBriefing(next)
+        self.scheduledWeather = scheduledWeather
+        presentationID = UUID()
+        report = next
+    }
+
+    func setVisible(_ displayed: NotchBriefing?, panel: ObjectIdentifier) {
+        guard let displayed, displayed == report else {
+            visiblePanels.remove(panel)
+            if visiblePanels.isEmpty {
+                expiryTask?.cancel()
+                expiryTask = nil
+            }
+            return
+        }
+        guard visiblePanels.insert(panel).inserted, expiryTask == nil, !glanceComplete else { return }
+        let started = Date()
         let chosen = Defaults[.briefingGlanceSeconds]
         let duration = BriefingSchedule.glanceChoices.contains(chosen) ? Double(chosen) : BriefingSchedule.glanceDuration
-        deadline = Date().addingTimeInterval(duration)
-        report = next
         expiryTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(duration))
-            guard let self, !Task.isCancelled, self.hoveredPanels.isEmpty else { return }
-            self.dismiss()
+            guard !Task.isCancelled else { return }
+            self?.finishGlance(started: started)
         }
+    }
+
+    func finishGlance(started: Date) {
+        guard canPresent, !visiblePanels.isEmpty, report != nil, !glanceComplete else { return }
+        glanceComplete = true
+        if scheduledWeather { Defaults[.lastWeatherBriefing] = started }
+        if hoveredPanels.isEmpty { dismiss() }
     }
 }

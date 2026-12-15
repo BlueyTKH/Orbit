@@ -165,3 +165,6 @@ implementation_plan.md
 walkthrough.md
 TemporaryAssets/
 *.profraw
+!DynamicIsland/Sparkle-LICENSE.txt
+!scripts/package_apple_silicon_release.sh
+!scripts/qa/check_apple_silicon_bundle.sh

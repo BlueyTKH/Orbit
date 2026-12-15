@@ -25,6 +25,62 @@ final class AirPodsBatteryWarningManager: ObservableObject {
     private var tracker = AirPodsBatteryWarningTracker(delivered: Set(Defaults[.deliveredAirPodsBatteryWarnings]))
     private let sound = AudioPlayer()
     private let native = AirPodsSystemAlertReplacement()
+    private let activityBanners = AirPodsSystemAlertReplacement()
+    private var bannerScanTask: Task<Void, Never>?
+
+    func replaceBanner(name: String, address: String, mode: AirPodsListeningMode? = nil) {
+        guard Defaults[.replaceSystemAirPodsBatteryWarnings], Defaults[.enableSystemHUD],
+              AXIsProcessTrusted(), !LockScreenManager.shared.isLocked else { return }
+        let cc = Bundle(path: "/System/Library/CoreServices/ControlCenter.app")
+        var labels: [String]
+        if let mode {
+            let key = mode == .adaptive ? "Adaptive" : mode == .off ? "LISTENING_MODE_OFF" : mode.displayName
+            labels = [mode.displayName, cc?.localizedString(forKey: key, value: mode.displayName, table: "ListeningMode") ?? mode.displayName]
+        } else {
+            labels = [cc?.localizedString(forKey: "HEADPHONES_CONNECTED", value: "Connected", table: "Sound") ?? "Connected"]
+        }
+        let event = AirPodsBannerExpectation(name: name, aliases: bluetooth.airPodsNativePopupNames()[address] ?? [],
+            labels: labels, expires: Date().addingTimeInterval(3), isConnection: mode == nil)
+        bannerScanTask?.cancel()
+        bannerScanTask = Task {
+            while !Task.isCancelled, Date() < event.expires, Defaults[.replaceSystemAirPodsBatteryWarnings],
+                  !LockScreenManager.shared.isLocked {
+                activityBanners.setReadings([], banner: event)
+                try? await Task.sleep(for: .milliseconds(350))
+            }
+            if !Task.isCancelled { activityBanners.setReadings([]) }
+        }
+    }
+    /// Smart Routing on macOS 27.3 can show a connection banner whose
+    /// advertised cancellation fails. Confirm that banner before presenting a second card.
+    func observedSmartRoutingConnection(name: String, address: String) async -> Bool {
+        guard Defaults[.replaceSystemAirPodsBatteryWarnings], Defaults[.enableSystemHUD],
+              AXIsProcessTrusted(), !LockScreenManager.shared.isLocked,
+              let agent = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first else { return false }
+        let cc = Bundle(path: "/System/Library/CoreServices/ControlCenter.app")
+        let label = cc?.localizedString(forKey: "HEADPHONES_CONNECTED", value: "Connected", table: "Sound") ?? "Connected"
+        let aliasesByAddress = bluetooth.airPodsNativePopupNames()
+        let aliases = aliasesByAddress[address] ?? []
+        let normalize = AirPodsNativeLowBatteryMatcher.normalized
+        let names = Set(([name] + aliases).map(normalize))
+        // Identical model names can refer to two different connected sets.
+        guard !aliasesByAddress.contains(where: { other in
+            other.key != address && !names.isDisjoint(with: other.value.map(normalize))
+        }) else { return false }
+        let expectation = AirPodsBannerExpectation(name: name, aliases: aliases, labels: [label],
+            expires: Date().addingTimeInterval(2.1), isConnection: true)
+        while !Task.isCancelled, Date() < expectation.expires,
+              Defaults[.replaceSystemAirPodsBatteryWarnings], Defaults[.enableSystemHUD],
+              !LockScreenManager.shared.isLocked {
+            if await activityBanners.hasSmartRoutingConnection(expectation, pid: agent.processIdentifier) {
+                return !Task.isCancelled && Defaults[.replaceSystemAirPodsBatteryWarnings]
+                    && Defaults[.enableSystemHUD] && !LockScreenManager.shared.isLocked
+            }
+            try? await Task.sleep(for: .milliseconds(180))
+        }
+        return false
+    }
+
     private let bluetooth = BluetoothAudioManager.shared
     private let coordinator = DynamicIslandViewCoordinator.shared
     private var warnings: [LowBatteryWarning] { AirPodsWarningConfiguration.normalized(Defaults[.airPodsBatteryWarnings]) }
@@ -276,15 +332,16 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
     }
     private var apps: [(pid_t, String)] = []
     private var queued = false
+    private var banner: AirPodsBannerExpectation?
     private var macEnabled = false
     private var observers: [pid_t: AXObserver] = [:] // Worker-owned.
 
-    @MainActor func setReadings(_ readings: [AirPodsBatteryReading], aliases: [String: [String]] = [:], macEnabled: Bool = false) {
-        let apps = readings.isEmpty && !macEnabled ? [] : NSWorkspace.shared.runningApplications.compactMap { app -> (pid_t, String)? in
+    @MainActor func setReadings(_ readings: [AirPodsBatteryReading], aliases: [String: [String]] = [:], macEnabled: Bool = false, banner: AirPodsBannerExpectation? = nil) {
+        let apps = readings.isEmpty && !macEnabled && banner == nil ? [] : NSWorkspace.shared.runningApplications.compactMap { app -> (pid_t, String)? in
             guard let owner = app.bundleIdentifier, (AirPodsNativeLowBatteryMatcher.owners.contains(owner) || (macEnabled && MacNativeBatteryAlertMatcher.owners.contains(owner))) else { return nil }
             return (app.processIdentifier, owner)
         }
-        lock.lock(); self.macEnabled = macEnabled; self.readings = readings; self.aliases = aliases; self.apps = apps; lock.unlock()
+        lock.lock(); self.banner = banner; self.macEnabled = macEnabled; self.readings = readings; self.aliases = aliases; self.apps = apps; lock.unlock()
         worker.async { [weak self] in self?.reconcile(apps) }
         requestScan()
     }
@@ -322,7 +379,7 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
     }
     func requestScan() {
         lock.lock()
-        guard !queued, (!readings.isEmpty || macEnabled) else { lock.unlock(); return }
+        guard !queued, (!readings.isEmpty || macEnabled || banner != nil) else { lock.unlock(); return }
         queued = true
         lock.unlock()
         worker.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -334,15 +391,15 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
     }
 
     private func scan(apps: [(pid_t, String)], readings: [AirPodsBatteryReading], aliases: [String: [String]]) {
-        lock.lock(); let macEnabled = self.macEnabled; lock.unlock()
-        guard !readings.isEmpty || macEnabled else { return }
-        let deadline = Date().addingTimeInterval(1)
+        lock.lock(); let macEnabled = self.macEnabled; let banner = self.banner; lock.unlock()
+        guard !readings.isEmpty || macEnabled || banner != nil else { return }
         let cc = Bundle(path: "/System/Library/CoreServices/ControlCenter.app")
         let bt = Bundle(path: "/System/Library/CoreServices/BluetoothUIService.app")
         let labels = ["Low Battery", cc?.localizedString(forKey: "HEADPHONES_LOW_BATTERY", value: "Low Battery", table: "Sound"),
                       bt?.localizedString(forKey: "LOW_BATTERY", value: "Low Battery", table: "Localizable")].compactMap { $0 }
         let excludedLabels = ["Case Low Battery", cc?.localizedString(forKey: "CASE_LOW_BATTERY", value: "Case Low Battery", table: "Sound")].compactMap { $0 }
-        for (pid, owner) in apps where Date() < deadline {
+        for (pid, owner) in apps {
+            let deadline = Date().addingTimeInterval(0.8)
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, 0.15)
             var rawWindows: CFTypeRef?
@@ -361,12 +418,53 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
             if let focused: AXUIElement = attribute(app, kAXFocusedWindowAttribute), !windows.contains(where: { CFEqual($0, focused) }) {
                 windows.append(focused)
             }
+            // Control Center can host the banner inside a menu-bar item, outside AXWindows.
+            // Inspect items individually so a name and status from different items never match.
+            if owner == "com.apple.controlcenter", !readings.isEmpty || banner != nil {
+                for key in [kAXMenuBarAttribute, "AXExtrasMenuBar"] {
+                    guard let bar: AXUIElement = attribute(app, key) else { continue }
+                    let items: [AXUIElement] = attribute(bar, kAXChildrenAttribute) ?? []
+                    for item in items where !windows.contains(where: { CFEqual($0, item) }) {
+                        windows.append(item)
+                    }
+                }
+            }
+            if owner == "com.apple.MenuBarAgent" {
+                // Menu Bar Agent publishes display-wide windows. Work within one
+                // item's subtree at a time and never cancel the enclosing window.
+                windows = windows.flatMap { window -> [AXUIElement] in
+                    guard let value: AXValue = attribute(window, kAXSizeAttribute) else { return [] }
+                    var size = CGSize.zero
+                    guard AXValueGetValue(value, .cgSize, &size) else { return [] }
+                    if size.width <= 650 { return [window] }
+                    guard size.height <= 80 else { return [] }
+                    return attribute(window, kAXChildrenAttribute) ?? []
+                }
+            }
             for window in windows where Date() < deadline {
                 guard let sizeValue: AXValue = attribute(window, kAXSizeAttribute) else { continue }
                 var size = CGSize.zero
-                guard AXValueGetValue(sizeValue, .cgSize, &size), (28...190).contains(size.height) else { continue }
-                let nodes = descendants(window, deadline: deadline)
+                guard AXValueGetValue(sizeValue, .cgSize, &size), (100...650).contains(size.width), (18...190).contains(size.height) else { continue }
+                let nodes = descendants(window, deadline: deadline, ownerPID: owner == "com.apple.MenuBarAgent" ? pid : nil)
+                if nodes.contains(where: { node in
+                    let role: String? = attribute(node, kAXRoleAttribute)
+                    return role == kAXMenuRole || role == kAXRadioGroupRole || role == kAXSliderRole
+                }) { continue }
                 let texts = textValues(nodes, deadline: deadline)
+                if banner != nil, owner == "com.apple.MenuBarAgent", !texts.isEmpty {
+                    status("Inspecting menu-bar activity at width \(Int(size.width)), height \(Int(size.height))")
+                }
+                if let banner, banner.matches(owner: owner, texts: texts, size: size, now: Date()) {
+                    let nodes = descendants(window, deadline: deadline, ownerPID: owner == "com.apple.MenuBarAgent" ? pid : nil)
+                    let current = textValues(nodes, deadline: deadline)
+                    lock.lock(); let active = self.banner == banner; lock.unlock()
+                    let enabled = banner.isConnection ? Defaults[.showBluetoothDeviceConnections] : Defaults[.showAirPodsListeningModeChanges]
+                    if active, enabled, Defaults[.enableSystemHUD], Defaults[.replaceSystemAirPodsBatteryWarnings],
+                       banner.matches(owner: owner, texts: current, size: size, now: Date()) {
+                        status(dismiss(window, nodes: nodes) ? "AirPods activity banner accepted dismissal" : "AirPods activity banner exposes no dismissal")
+                    }
+                    continue
+                }
                 if macEnabled && MacNativeBatteryAlertMatcher.matches(owner: owner, texts: texts, width: size.width, height: size.height) {
                     // Re-read immediately; never close a reused banner on stale text.
                     lock.lock(); let allowed = self.macEnabled; lock.unlock()
@@ -391,14 +489,14 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
                             // The host may reuse a popup window for a different event.
                             // Revalidate immediately before performing any dismiss action.
                             let deadline = Date().addingTimeInterval(1)
-                            let nodes = self.descendants(window, deadline: deadline)
+                            let nodes = self.descendants(window, deadline: deadline, ownerPID: owner == "com.apple.MenuBarAgent" ? pid : nil)
                             let texts = self.textValues(nodes, deadline: deadline)
                             guard let currentSizeValue: AXValue = self.attribute(window, kAXSizeAttribute) else { return }
                             var currentSize = CGSize.zero
                             guard AXValueGetValue(currentSizeValue, .cgSize, &currentSize) else { return }
                             guard AirPodsNativeLowBatteryMatcher.match(owner: owner, texts: texts,
                                 width: currentSize.width, height: currentSize.height, readings: currentReadings, labels: labels, aliases: currentAliases,
-                                excludedLabels: excludedLabels, now: Date()) != nil else { return }
+                                excludedLabels: excludedLabels, now: Date())?.address == reading.address, Defaults[.replaceSystemAirPodsBatteryWarnings] else { return }
                             if self.dismiss(window, nodes: nodes) {
                                 self.status("Native AirPods popup accepted a dismiss action")
                                 DispatchQueue.main.async { self.onDismiss?() }
@@ -410,11 +508,52 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
         }
     }
 
-    private func descendants(_ root: AXUIElement, deadline: Date) -> [AXUIElement] {
+    func hasSmartRoutingConnection(_ expectation: AirPodsBannerExpectation, pid: pid_t) async -> Bool {
+        await withCheckedContinuation { continuation in
+            worker.async {
+                continuation.resume(returning: self.smartRoutingConnectionIsVisible(expectation, pid: pid))
+            }
+        }
+    }
+
+    private func smartRoutingConnectionIsVisible(_ expectation: AirPodsBannerExpectation, pid: pid_t) -> Bool {
+        let deadline = min(expectation.expires, Date().addingTimeInterval(0.35))
+        guard Date() < deadline else { return false }
+        let app = AXUIElementCreateApplication(pid)
+        let windows: [AXUIElement] = attribute(app, kAXWindowsAttribute) ?? []
+        let children: [AXUIElement] = attribute(app, kAXChildrenAttribute) ?? []
+        for window in windows + children where Date() < deadline {
+            let role: String? = attribute(window, kAXRoleAttribute)
+            let identifier: String? = attribute(window, kAXIdentifierAttribute)
+            guard role == kAXWindowRole, let identifier, identifier == "smart-routing-system-banner",
+                  let value: AXValue = attribute(window, kAXSizeAttribute) else { continue }
+            var size = CGSize.zero
+            guard AXValueGetValue(value, .cgSize, &size) else { continue }
+            let nodes = descendants(window, deadline: deadline, ownerPID: pid)
+            let texts = textValues(nodes, deadline: deadline)
+            if expectation.matchesSmartRoutingConnection(owner: "com.apple.MenuBarAgent", identifier: identifier,
+                    texts: texts, size: size, now: Date()) {
+                status("Verified macOS AirPods connection banner")
+                return true
+            }
+        }
+        return false
+    }
+
+    private func descendants(_ root: AXUIElement, deadline: Date, ownerPID: pid_t? = nil) -> [AXUIElement] {
         var nodes = [root]; var index = 0
         while index < nodes.count && nodes.count < 100 && Date() < deadline {
             let children: [AXUIElement] = attribute(nodes[index], kAXChildrenAttribute) ?? []
-            nodes.append(contentsOf: children.prefix(100 - nodes.count)); index += 1
+            for child in children.prefix(100 - nodes.count) {
+                if let ownerPID {
+                    var pid: pid_t = 0
+                    guard AXUIElementGetPid(child, &pid) == .success, pid == ownerPID else { continue }
+                    let role: String? = attribute(child, kAXRoleAttribute)
+                    guard role != kAXApplicationRole, role != kAXMenuBarRole else { continue }
+                }
+                nodes.append(child)
+            }
+            index += 1
         }
         return nodes
     }
@@ -462,8 +601,9 @@ final class AirPodsSystemAlertReplacement: @unchecked Sendable {
                 if AXUIElementPerformAction(node, action as CFString) == .success { return true }
             }
             let role: String? = attribute(node, kAXRoleAttribute)
-            let title: String = attribute(node, kAXTitleAttribute) ?? attribute(node, kAXDescriptionAttribute) ?? ""
-            if role == kAXButtonRole, ["dismiss", "close"].contains(title.lowercased()),
+            let title: String? = attribute(node, kAXTitleAttribute)
+            let description: String? = attribute(node, kAXDescriptionAttribute)
+            if role == kAXButtonRole, [title, description].compactMap({ $0?.lowercased() }).contains(where: { ["dismiss", "close"].contains($0) }),
                actions.contains(kAXPressAction), AXUIElementPerformAction(node, kAXPressAction as CFString) == .success { return true }
         }
         return false

@@ -30,6 +30,8 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
 
     @Published var contentType: ContentType = .normal
     @Published private(set) var notchState: NotchState = .closed
+    @Published private(set) var closingCanvasSize: CGSize?
+    private var closeCanvasReleaseTask: Task<Void, Never>?
 
     @Published var dragDetectorTargeting: Bool = false
     @Published var dropZoneTargeting: Bool = false
@@ -182,7 +184,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
                 }
                 if let delegate = AppDelegate.shared {
                     delegate.ensureWindowSize(
-                        addShadowPadding(to: updatedTarget),
+                        addShadowPadding(to: updatedTarget), for: self,
                         animated: true,
                         force: false
                     )
@@ -203,7 +205,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
                 }
                 if let delegate = AppDelegate.shared {
                     delegate.ensureWindowSize(
-                        addShadowPadding(to: updatedTarget),
+                        addShadowPadding(to: updatedTarget), for: self,
                         animated: false,
                         force: false
                     )
@@ -224,7 +226,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
                 }
                 if let delegate = AppDelegate.shared {
                     delegate.ensureWindowSize(
-                        addShadowPadding(to: updatedTarget),
+                        addShadowPadding(to: updatedTarget), for: self,
                         animated: true,
                         force: false
                     )
@@ -246,7 +248,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
                 }
                 if let delegate = AppDelegate.shared {
                     delegate.ensureWindowSize(
-                        addShadowPadding(to: updatedTarget),
+                        addShadowPadding(to: updatedTarget), for: self,
                         animated: true,
                         force: false
                     )
@@ -283,7 +285,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
             notchSize = updatedTarget
         }
         AppDelegate.shared?.ensureWindowSize(
-            addShadowPadding(to: updatedTarget),
+            addShadowPadding(to: updatedTarget), for: self,
             animated: true,
             force: false
         )
@@ -321,9 +323,14 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     
     // Computed property for effective notch height
     var effectiveClosedNotchHeight: CGFloat {
-        let currentScreen = NSScreen.screens.first { $0.localizedName == screen }
-        let noNotchAndFullscreen = hideOnClosed && (currentScreen?.safeAreaInsets.top ?? 0 <= 0 || currentScreen == nil)
-        return noNotchAndFullscreen ? 0 : closedNotchSize.height
+        let name = screen ?? coordinator.selectedScreen
+        let currentScreen = NSScreen.screens.first { $0.localizedName == name }
+        return Self.closedHeight(closedNotchSize.height, hideOnClosed: hideOnClosed,
+                                 safeAreaTop: currentScreen?.safeAreaInsets.top)
+    }
+
+    static func closedHeight(_ calibrated: CGFloat, hideOnClosed: Bool, safeAreaTop: CGFloat?) -> CGFloat {
+        hideOnClosed && safeAreaTop == 0 ? 0 : calibrated
     }
 
     func isMouseHovering(position: NSPoint = NSEvent.mouseLocation) -> Bool {
@@ -345,7 +352,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
         let applyWindowResize: () -> Void = {
             guard let delegate = AppDelegate.shared else { return }
             delegate.ensureWindowSize(
-                addShadowPadding(to: targetSize),
+                addShadowPadding(to: targetSize), for: self,
                 animated: false,
                 force: true
             )
@@ -384,7 +391,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
 
         adjustedSize = inlineLyricsAdjustedNotchSize(
             from: adjustedSize,
-            isHomeTabActive: coordinator.currentView == .home
+            view: coordinator.currentView
         )
 
         return statsAdjustedNotchSize(
@@ -401,6 +408,9 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     }
 
     func close() {
+        if notchState == .open && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            holdCanvasDuringClose()
+        }
         let targetSize = getClosedNotchSize(screen: screen)
         notchSize = targetSize
         closedNotchSize = targetSize
@@ -422,13 +432,33 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     }
 
     func closeForLockScreen() {
+        closeCanvasReleaseTask?.cancel()
+        closeCanvasReleaseTask = nil
         let targetSize = getClosedNotchSize(screen: screen)
         withAnimation(.none) {
+            closingCanvasSize = nil
             notchSize = targetSize
             closedNotchSize = targetSize
             notchState = .closed
             resetScrollGestureSuppression()
             resetAutoCloseSuppression()
+        }
+    }
+
+    private func holdCanvasDuringClose() {
+        // The outgoing view still occupies the open canvas while the shell
+        // contracts. Keep it even if resetting the selected tab requests a
+        // smaller window, or if the pointer comes back during the animation.
+        let previous = closingCanvasSize ?? .zero
+        closingCanvasSize = CGSize(width: max(previous.width, notchSize.width),
+                                   height: max(previous.height, notchSize.height))
+        closeCanvasReleaseTask?.cancel()
+        closeCanvasReleaseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled, let self else { return }
+            self.closingCanvasSize = nil
+            self.closeCanvasReleaseTask = nil
+            AppDelegate.shared?.refreshNotchWindowAfterClose()
         }
     }
 

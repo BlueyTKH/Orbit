@@ -108,7 +108,7 @@ private struct AllDayEventsStrip: View {
             .clipped()
 
             Rectangle()
-                .fill(Color.gray.opacity(0.2))
+                .fill(OrbitNotchPalette.rule)
                 .frame(height: 1)
                 .padding(.horizontal, 4)
         }
@@ -121,15 +121,14 @@ private struct AllDayEventsStrip: View {
                 .frame(width: 8, height: 8)
 
             Text(event.title)
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundColor(.white)
+                .font(OrbitNotchPalette.label)
+                .foregroundStyle(OrbitNotchPalette.ink)
                 .lineLimit(1)
 
             if event.isAllDay {
                 Text("All-day")
-                    .font(.caption2)
-                    .foregroundColor(Color(white: 0.6))
+                    .font(OrbitNotchPalette.caption)
+                    .foregroundStyle(OrbitNotchPalette.quietInk)
                     .lineLimit(1)
             }
 
@@ -139,7 +138,11 @@ private struct AllDayEventsStrip: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, AllDayStripMetrics.verticalPadding)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
+        .background {
+            RoundedRectangle(cornerRadius: 5)
+                .fill(Color(event.calendar.color).opacity(0.14))
+                .allowsHitTesting(false)
+        }
         .contentShape(Capsule())
         .onTapGesture {
             if let url = event.calendarAppURL() {
@@ -375,6 +378,11 @@ struct CalendarView: View {
     @Default(.hideCompletedReminders) private var hideCompletedReminders
 
     var body: some View {
+        let filteredEvents = EventListView.filteredEvents(
+            events: calendarManager.events,
+            hideCompletedReminders: hideCompletedReminders,
+            hideAllDayEvents: hideAllDayEvents
+        )
         VStack(spacing: 0) {
             // Compact-by-default date header: when collapsed it shows a single
             // small "weekday, month day" line (~20pt) so the event list below
@@ -387,23 +395,25 @@ struct CalendarView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     if dateExpanded {
                         Text(selectedDate.formatted(.dateTime.month(.abbreviated)))
-                            .font(.headline)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.white)
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OrbitNotchPalette.signal)
                         Text(selectedDate.formatted(.dateTime.year()))
                             .font(.caption)
                             .fontWeight(.regular)
                             .foregroundColor(Color(white: 0.65))
                     } else {
-                        Text(selectedDate.formatted(.dateTime.weekday(.abbreviated))
-                             + ", " + selectedDate.formatted(.dateTime.month(.abbreviated))
-                             + " " + selectedDate.formatted(.dateTime.day()))
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.white)
+                        Text(selectedDate, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                            .font(OrbitNotchPalette.label)
+                            .foregroundStyle(OrbitNotchPalette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
                     }
                 }
                 .frame(width: 72, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(OrbitNotchPalette.signal).frame(width: 2, height: 13)
+                        .offset(x: -4).allowsHitTesting(false).accessibilityHidden(true)
+                }
 
                 ZStack {
                     WheelPicker(selectedDate: $selectedDate, config: Config())
@@ -425,9 +435,23 @@ struct CalendarView: View {
                 .opacity(dateExpanded ? 1 : 0)
                 .allowsHitTesting(dateExpanded)
                 .clipped()
+                .overlay(alignment: .trailing) {
+                    if !dateExpanded, !filteredEvents.isEmpty {
+                        Text("Items: \(filteredEvents.count)")
+                            .font(OrbitNotchPalette.caption.monospacedDigit())
+                            .foregroundStyle(OrbitNotchPalette.signal)
+                            .fixedSize()
+                            .allowsHitTesting(false)
+                    }
+                }
             }
             .padding(.horizontal, 4)
-            .padding(.top, 2)
+            .padding(.vertical, 3)
+            .background(alignment: .bottom) {
+                Rectangle().fill(OrbitNotchPalette.rim)
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
             .contentShape(Rectangle())
             .onHover { inside in
                 withAnimation(.easeInOut(duration: 0.18)) {
@@ -435,15 +459,11 @@ struct CalendarView: View {
                 }
             }
 
-            let filteredEvents = EventListView.filteredEvents(
-                events: calendarManager.events,
-                hideCompletedReminders: hideCompletedReminders,
-                hideAllDayEvents: hideAllDayEvents
-            )
             if filteredEvents.isEmpty {
                 // Centre it in the space left under the header rather than
                 // hanging it off the header with all the slack below.
-                EmptyEventsView(selectedDate: selectedDate)
+                EmptyEventsView(selectedDate: selectedDate,
+                                    accessAvailable: calendarManager.hasCalendarAccess || calendarManager.hasReminderAccess)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 EventListView(events: calendarManager.events, selectedDate: selectedDate)
@@ -478,6 +498,7 @@ struct CalendarView: View {
 }
 
 struct StandaloneCalendarView: View {
+    let contentHeight: CGFloat
     @EnvironmentObject var vm: DynamicIslandViewModel
     @ObservedObject private var calendarManager = CalendarManager.shared
     @State private var selectedDate = Date()
@@ -531,41 +552,34 @@ struct StandaloneCalendarView: View {
         )
     }
 
-    private var resolvedNotchHeight: CGFloat {
-        let height = vm.notchSize.height
-        return height > 0 ? height : openNotchSize.height
-    }
-
-    private var headerHeight: CGFloat {
-        max(24, vm.effectiveClosedNotchHeight)
-    }
-
-    private var maxTabContentHeight: CGFloat {
-        let available = resolvedNotchHeight - headerHeight - 36
-        return max(130, available)
-    }
-
     var body: some View {
         GeometryReader { geometry in
-            let paneSpacing: CGFloat = 12
-            let paneWidth = max((geometry.size.width - paneSpacing) / 2, 0)
+            let paneSpacing: CGFloat = 10
+            let availableWidth = max(geometry.size.width - 2 * paneSpacing - 1, 0)
+            let pickerWidth = min(228, availableWidth * 0.45)
             let paneHeight = max(0, geometry.size.height)
 
             HStack(alignment: .top, spacing: paneSpacing) {
                 leftPickerPane
-                    .frame(width: paneWidth, alignment: .topLeading)
+                    .frame(width: pickerWidth, alignment: .topLeading)
                     .frame(height: paneHeight, alignment: .topLeading)
                     .layoutPriority(1)
 
+                Rectangle()
+                    .fill(OrbitNotchPalette.rule)
+                    .frame(width: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+
                 rightEventsPane
-                    .frame(width: paneWidth, alignment: .topLeading)
+                    .frame(width: availableWidth - pickerWidth, alignment: .topLeading)
                     .frame(height: paneHeight, alignment: .topLeading)
                     .layoutPriority(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
         }
-        .frame(height: maxTabContentHeight)
+        .frame(height: contentHeight)
         .clipped()
         .onAppear {
             selectedDate = Date.now
@@ -682,22 +696,46 @@ struct StandaloneCalendarView: View {
     }
 
     private var rightEventsPane: some View {
-        Group {
-            if filteredEvents.isEmpty {
-                EmptyEventsView(selectedDate: selectedDate)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                StandaloneEventCardList(
-                    events: filteredEvents,
-                    selectedDate: selectedDate,
-                    showFullEventTitles: Defaults[.showFullEventTitles],
-                    onToggleReminder: { reminderID, completed in
-                        Task {
-                            await calendarManager.setReminderCompleted(reminderID: reminderID, completed: completed)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                Text(selectedDate, format: .dateTime.day())
+                    .font(.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(OrbitNotchPalette.signal)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(selectedDate, format: .dateTime.weekday(.wide))
+                        .font(OrbitNotchPalette.label)
+                    Text(selectedDate, format: .dateTime.month(.wide).year())
+                        .font(OrbitNotchPalette.caption)
+                        .foregroundStyle(OrbitNotchPalette.quietInk)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(selectedDate, format: .dateTime.weekday(.wide).month(.wide).day().year()))
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 36)
+            Rectangle().fill(OrbitNotchPalette.rule).frame(height: 1).accessibilityHidden(true)
+
+            Group {
+                if filteredEvents.isEmpty {
+                    EmptyEventsView(selectedDate: selectedDate,
+                                    accessAvailable: calendarManager.hasCalendarAccess || calendarManager.hasReminderAccess)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    StandaloneEventCardList(
+                        events: filteredEvents,
+                        selectedDate: selectedDate,
+                        showFullEventTitles: Defaults[.showFullEventTitles],
+                        onToggleReminder: { reminderID, completed in
+                            Task {
+                                await calendarManager.setReminderCompleted(reminderID: reminderID, completed: completed)
+                            }
                         }
-                    }
-                )
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -716,9 +754,13 @@ struct StandaloneCalendarView: View {
         } label: {
             ZStack {
                 if isSelected {
-                    Circle()
-                        .fill(Color.effectiveAccent)
-                        .frame(width: 28, height: 28)
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(OrbitNotchPalette.signal.opacity(0.22))
+                        .overlay(alignment: .bottom) {
+                            Capsule().fill(OrbitNotchPalette.signal)
+                                .frame(width: 11, height: 2).padding(.bottom, 2)
+                        }
+                        .padding(.vertical, 2)
                 }
 
                 Text(day.formatted(.dateTime.day()))
@@ -729,6 +771,8 @@ struct StandaloneCalendarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month(.wide).day().year()))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func dayTextColor(isCurrentMonth: Bool, isSelected: Bool, isToday: Bool) -> Color {
@@ -773,23 +817,21 @@ struct StandaloneCalendarView: View {
 
 struct EmptyEventsView: View {
     let selectedDate: Date
+    var accessAvailable = true
 
     var body: some View {
         // Explicit spacing: the default VStack gap (8pt) applied equally between
         // the icon and both lines, which left the two labels floating apart
         // instead of reading as one caption block under the glyph.
-        VStack(spacing: 0) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.system(size: 20, weight: .regular))
-                .foregroundColor(Color(white: 0.65))
-                .padding(.bottom, 7)
-            Text(Calendar.current.isDateInToday(selectedDate) ? "No events today" : "No events")
-                .font(.subheadline)
-                .foregroundColor(.white)
-            Text("Enjoy your free time!")
-                .font(.caption)
-                .foregroundColor(Color(white: 0.65))
-                .padding(.top, 1)
+        HStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(OrbitNotchPalette.signal)
+                .accessibilityHidden(true)
+            Text(!accessAvailable ? "Calendar access unavailable" :
+                 Calendar.current.isDateInToday(selectedDate) ? "No events today" : "No events")
+                .font(OrbitNotchPalette.label)
+                .foregroundStyle(OrbitNotchPalette.quietInk)
         }
         .multilineTextAlignment(.center)
     }
@@ -977,10 +1019,11 @@ private struct StandaloneEventCardList: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
+        .background(alignment: .bottom) {
+            Rectangle().fill(OrbitNotchPalette.rule).frame(height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .opacity(isCompleted ? 0.55 : 1)
     }
 
@@ -1032,10 +1075,11 @@ private struct StandaloneEventCardList: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
+        .background(alignment: .bottom) {
+            Rectangle().fill(OrbitNotchPalette.rule).frame(height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .opacity(event.eventStatus == .ended && Calendar.current.isDateInToday(event.start) ? 0.6 : 1)
     }
 }

@@ -21,44 +21,38 @@ import SwiftUI
 struct GPUStatsDetailView: View {
     @ObservedObject private var statsManager = StatsManager.shared
     @State private var topProcesses: [ProcessStats] = []
-    
-    private let accentColor = Color.purple
-    private let cardBackground = Color(nsColor: .windowBackgroundColor).opacity(0.65)
-    private let processDisplayLimit = 8
-    
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                StatsCard(title: String(localized: "GPU Overview"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    GPUUsageDashboard(
-                        usage: statsManager.gpuUsage,
-                        breakdown: statsManager.gpuBreakdown,
-                        averageUsage: statsManager.avgGpuUsage,
-                        lastUpdated: statsManager.lastUpdated,
-                        accentColor: accentColor,
-                        primaryDevice: statsManager.gpuDevices.first
-                    )
-                }
-                
-                StatsCard(title: String(localized: "Top Processes"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    CPUProcessList(processes: topProcesses, accentColor: accentColor, displayLimit: processDisplayLimit)
-                }
 
-                if !statsManager.gpuDevices.isEmpty {
-                    StatsCard(title: String(localized: "Devices"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                        GPUDeviceList(devices: statsManager.gpuDevices, accentColor: accentColor)
-                    }
+    private let accentColor = Color.purple
+    private let processDisplayLimit = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            OrbitStatsDetailSection(title: String(localized: "GPU Overview")) {
+                GPUUsageDashboard(
+                    breakdown: statsManager.gpuBreakdown,
+                    averageUsage: statsManager.avgGpuUsage,
+                    lastUpdated: statsManager.lastUpdated,
+                    accentColor: accentColor,
+                    primaryDevice: statsManager.gpuDevices.first
+                )
+            }
+
+            OrbitStatsDetailSection(title: String(localized: "Top Processes")) {
+                CPUProcessList(processes: topProcesses, accentColor: accentColor, displayLimit: processDisplayLimit)
+            }
+
+            if !statsManager.gpuDevices.isEmpty {
+                OrbitStatsDetailSection(title: String(localized: "Devices")) {
+                    GPUDeviceList(devices: statsManager.gpuDevices, accentColor: accentColor)
                 }
             }
-            .padding(16)
         }
-        .frame(minWidth: 360, minHeight: 380)
         .onAppear(perform: refreshProcesses)
         .onReceive(statsManager.$lastUpdated) { _ in
             refreshProcesses()
         }
     }
-    
+
     private func refreshProcesses() {
         let processes = statsManager.getProcessesRankedByGPU()
         topProcesses = Array(processes.prefix(processDisplayLimit))
@@ -66,55 +60,32 @@ struct GPUStatsDetailView: View {
 }
 
 private struct GPUUsageDashboard: View {
-    let usage: Double
     let breakdown: GPUBreakdown
     let averageUsage: Double
     let lastUpdated: Date
     let accentColor: Color
     let primaryDevice: GPUDeviceMetrics?
-    
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 20) {
-                leftColumn
-                breakdownAndMeta
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 18) {
+                breakdownSection
+                VStack(alignment: .leading, spacing: 9) {
+                    DetailRow(color: accentColor, label: String(localized: "Renderer"),
+                              value: renderEngineUtilization.map { StatsFormatting.percentage($0) } ?? "—")
+                    DetailRow(color: accentColor.opacity(0.75), label: String(localized: "Tiler"),
+                              value: tilerUtilization.map { StatsFormatting.percentage($0) } ?? "—")
+                }
             }
-            VStack(alignment: .leading, spacing: 20) {
-                leftColumn
-                breakdownAndMeta
-            }
+            metaSection
         }
     }
-    
+
     private func formattedTimestamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
         formatter.timeStyle = .medium
         return formatter.string(from: date)
-    }
-
-    private var leftColumn: some View {
-        GPUEngineGauges(
-            usage: usage,
-            render: renderEngineUtilization,
-            tiler: tilerUtilization,
-            accentColor: accentColor
-        )
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var breakdownAndMeta: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 20) {
-                breakdownSection
-                metaSection
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                breakdownSection
-                Divider().padding(.vertical, 4)
-                metaSection
-            }
-        }
     }
 
     private var breakdownSection: some View {
@@ -156,99 +127,12 @@ private struct GPUUsageDashboard: View {
     }
 }
 
-private struct GPUEngineGauges: View {
-    let usage: Double
-    let render: Double?
-    let tiler: Double?
-    let accentColor: Color
-    private let ringDiameter: CGFloat = 112
-    private let ringLineWidth: CGFloat = 12
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Engine Utilization")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            HStack(alignment: .center, spacing: 18) {
-                EngineGaugeView(title: String(localized: "Render"), value: render, tint: accentColor, size: 72)
-                GPUUsageRing(usage: usage, accentColor: accentColor, diameter: ringDiameter, lineWidth: ringLineWidth)
-                EngineGaugeView(title: String(localized: "Tiler"), value: tiler, tint: accentColor.opacity(0.75), size: 72)
-            }
-            .frame(maxWidth: .infinity, alignment: .center)
-        }
-    }
-}
-
-private struct GPUUsageRing: View {
-    let usage: Double
-    let accentColor: Color
-    var diameter: CGFloat = 108
-    var lineWidth: CGFloat = 12
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(accentColor.opacity(0.25), lineWidth: lineWidth)
-            RingArc(start: 0, end: CGFloat(min(max(usage / 100, 0), 1)), color: accentColor, lineWidth: lineWidth)
-            VStack(spacing: 4) {
-                Text(StatsFormatting.percentage(usage))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(String(localized: "stats_resource_active", defaultValue: "Active"))
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .frame(width: diameter, height: diameter)
-    }
-}
-
-private struct EngineGaugeView: View {
-    let title: String
-    let value: Double?
-    let tint: Color
-    var size: CGFloat = 68
-
-    var body: some View {
-        if let value {
-            CircularGaugeView(
-                title: title,
-                value: min(max(value / 100, 0), 1),
-                tint: tint,
-                centerPrimaryText: StatsFormatting.percentage(value),
-                centerSecondaryText: nil,
-                subtitle: nil,
-                size: size,
-                lineWidth: 7,
-                backgroundTint: tint.opacity(0.18)
-            )
-        } else {
-            placeholder
-        }
-    }
-
-    private var placeholder: some View {
-        VStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 7)
-                    .frame(width: size, height: size)
-                Text("—")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.secondary)
-            }
-            Text(title)
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-    }
-}
-
 private struct GPUDeviceList: View {
     let devices: [GPUDeviceMetrics]
     let accentColor: Color
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(devices.enumerated()), id: \.element.id) { index, device in
                 GPUDeviceRow(device: device, accentColor: accentColor)
                 if index < devices.count - 1 {

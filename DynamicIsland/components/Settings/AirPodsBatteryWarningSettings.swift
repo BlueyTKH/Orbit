@@ -25,12 +25,14 @@ struct AirPodsBatteryWarningSettings: View {
                     warnings.sort { $0.percentage > $1.percentage }
                 } label: { Label("Add AirPods warning", systemImage: "plus") }
                 .disabled(Set(warnings.map(\.percentage)).count >= 99)
-                Toggle("Replace macOS AirPods low-battery pop-ups", isOn: $replaceSystem)
+            }.disabled(!enabled)
+            Toggle("Dismiss matching macOS AirPods alerts", isOn: $replaceSystem)
+            Text("Applies to low battery, connections and listening modes when Orbit shows the matching alert.")
+                .font(.caption).foregroundStyle(.secondary)
                 if replaceSystem && !accessibility.isAuthorized {
                     Text("Allow Orbit in System Settings → Privacy & Security → Accessibility to replace the macOS pop-up. The notch warnings work without it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-            }.disabled(!enabled)
             if manager.connectedAirPods.isEmpty {
                 Text("Connect your AirPods to see their reported battery levels.").font(.caption).foregroundStyle(.secondary)
             } else if manager.readings.isEmpty {

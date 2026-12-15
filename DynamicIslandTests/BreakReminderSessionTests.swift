@@ -1,7 +1,33 @@
 import XCTest
+import SwiftUI
 @testable import NotchFlow
 
 final class BreakReminderSessionTests: XCTestCase {
+    @MainActor
+    func testRestLabelLeavesRoomOnBothSidesOfPhysicalNotchWing() throws {
+        let renderer = ImageRenderer(content: BreakRestLabel())
+        let label = try XCTUnwrap(renderer.nsImage)
+        XCTAssertLessThanOrEqual(label.size.width, BreakReminderLayout.restingWingWidth - 18)
+    }
+
+    @MainActor
+    func testCompactInvitationRendersWithFullDurationAndActions() throws {
+        let content = VStack(spacing: 8) {
+            ForEach([20, 600], id: \.self) { duration in
+                BreakReminderInvitationView(duration: duration, start: {}, skip: {})
+                    .frame(width: BreakReminderLayout.previewWidth, height: BreakReminderLayout.previewHeight)
+                    .background(.black, in: Capsule())
+            }
+        }.padding(8)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.nsImage)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Compact break invitations"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     private let start = Date(timeIntervalSince1970: 1000)
 
     func testUnansweredInvitationExpiresSilentlyWithoutStartingRest() {
@@ -101,14 +127,14 @@ final class BreakReminderSessionTests: XCTestCase {
         let closed = CGSize(width: 179, height: 32)
         let open = CGSize(width: 600, height: 200)
         let invitation = BreakReminderLayout.size(phase: .invited, isOpen: false, closedSize: closed, openSize: open)
-        XCTAssertEqual(invitation.width, 320)
-        XCTAssertEqual(BreakReminderLayout.previewHeight, 64)
-        XCTAssertLessThan(invitation.height, 120)
+        XCTAssertEqual(invitation.width, 246)
+        XCTAssertEqual(BreakReminderLayout.previewHeight, 36)
+        XCTAssertEqual(invitation.height, 68)
         XCTAssertEqual(invitation.height - BreakReminderLayout.previewHeight, closed.height)
         XCTAssertEqual(BreakReminderLayout.size(phase: .completed, isOpen: false, closedSize: closed, openSize: open), CGSize(width: 303, height: 32))
         XCTAssertEqual(BreakReminderLayout.size(phase: .resting, isOpen: false, closedSize: closed, openSize: open), CGSize(width: 303, height: 32))
         XCTAssertEqual(BreakReminderLayout.size(phase: .invited, isOpen: true, closedSize: closed, openSize: open), open)
-        XCTAssertEqual(BreakReminderLayout.islandSize(phase: .invited), CGSize(width: 210, height: 57))
+        XCTAssertEqual(BreakReminderLayout.islandSize(phase: .invited), CGSize(width: 246, height: 36))
         XCTAssertEqual(BreakReminderLayout.islandSize(phase: .completed), CGSize(width: 130, height: 28))
         XCTAssertEqual(BreakReminderLayout.islandSize(phase: .resting), CGSize(width: 130, height: 28))
     }

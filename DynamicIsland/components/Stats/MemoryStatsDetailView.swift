@@ -21,35 +21,30 @@ import SwiftUI
 struct MemoryStatsDetailView: View {
     @ObservedObject private var statsManager = StatsManager.shared
     @State private var topProcesses: [ProcessStats] = []
-    
-    private let accentColor = Color.green
-    private let cardBackground = Color(nsColor: .windowBackgroundColor).opacity(0.65)
-    private let processDisplayLimit = 8
-    
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                StatsCard(title: String(localized: "Memory Overview"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    MemoryUsageDashboard(breakdown: statsManager.memoryBreakdown, accentColor: accentColor)
-                }
-                
-                StatsCard(title: String(localized: "Top Processes"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    CPUProcessList(processes: topProcesses, accentColor: accentColor, displayLimit: processDisplayLimit)
-                }
 
-                StatsCard(title: String(localized: "Pressure & Swap"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    MemoryHealthView(breakdown: statsManager.memoryBreakdown, accentColor: accentColor)
-                }
+    private let accentColor = OrbitNotchPalette.signal
+    private let processDisplayLimit = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            OrbitStatsDetailSection(title: String(localized: "Memory Overview")) {
+                MemoryUsageDashboard(breakdown: statsManager.memoryBreakdown, accentColor: accentColor)
             }
-            .padding(16)
+
+            OrbitStatsDetailSection(title: String(localized: "Top Processes")) {
+                CPUProcessList(processes: topProcesses, accentColor: accentColor, displayLimit: processDisplayLimit)
+            }
+
+            OrbitStatsDetailSection(title: String(localized: "Pressure & Swap")) {
+                MemoryHealthView(breakdown: statsManager.memoryBreakdown, accentColor: accentColor)
+            }
         }
-        .frame(minWidth: 380, minHeight: 420)
         .onAppear(perform: refreshProcesses)
         .onReceive(statsManager.$lastUpdated) { _ in
             refreshProcesses()
         }
     }
-    
+
     private func refreshProcesses() {
         let processes = statsManager.getProcessesRankedByMemory()
         topProcesses = Array(processes.prefix(processDisplayLimit))
@@ -59,9 +54,9 @@ struct MemoryStatsDetailView: View {
 private struct MemoryUsageDashboard: View {
     let breakdown: MemoryBreakdown
     let accentColor: Color
-    
+
     private let freeColor = Color.gray.opacity(0.28)
-    
+
     var body: some View {
         let totalsSection = VStack(alignment: .leading, spacing: 12) {
             DetailRow(color: accentColor.opacity(0.8), label: String(localized: "Used"), value: formattedBytes(breakdown.usedBytes))
@@ -69,7 +64,7 @@ private struct MemoryUsageDashboard: View {
             DetailRow(color: nil, label: String(localized: "Total"), value: formattedBytes(breakdown.totalBytes))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        
+
         let breakdownSection = VStack(alignment: .leading, spacing: 8) {
             Text("Breakdown")
                 .font(.caption)
@@ -80,62 +75,17 @@ private struct MemoryUsageDashboard: View {
             MemoryBreakdownRow(label: String(localized: "Compressed"), value: breakdown.compressedBytes, total: breakdown.totalBytes, color: accentColor.opacity(0.35))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        
-        return ViewThatFits(in: .horizontal) {
-            VStack(alignment: .leading, spacing: 20) {
-                usageRing
-                totalsSection
-                Divider().padding(.vertical, 4)
-                breakdownSection
-            }
-            HStack(alignment: .top, spacing: 28) {
-                usageRing
-                totalsSection
-                breakdownSection
-            }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            DetailRow(color: accentColor, label: String(localized: "Used"),
+                      value: StatsFormatting.percentage(breakdown.usedPercentage))
+            totalsSection
+            breakdownSection
         }
     }
-    
+
     private func formattedBytes(_ value: UInt64) -> String {
         StatsFormatting.bytes(value)
-    }
-
-    private var usageRing: some View {
-        ZStack {
-            Circle()
-                .stroke(freeColor.opacity(0.35), lineWidth: 14)
-                .frame(width: 128, height: 128)
-            
-            MemoryUsageRing(breakdown: breakdown, usedColor: accentColor, freeColor: freeColor)
-                .frame(width: 128, height: 128)
-            
-            VStack(spacing: 4) {
-                Text(StatsFormatting.percentage(breakdown.usedPercentage))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text("Used")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct MemoryUsageRing: View {
-    let breakdown: MemoryBreakdown
-    let usedColor: Color
-    let freeColor: Color
-    
-    var body: some View {
-        ZStack {
-            let usedFraction = CGFloat(min(max(breakdown.usedPercentage / 100, 0), 1))
-            if usedFraction > 0 {
-                RingArc(start: 0, end: usedFraction, color: usedColor, lineWidth: 14)
-            }
-            if usedFraction < 1 {
-                RingArc(start: usedFraction, end: 1, color: freeColor.opacity(0.65), lineWidth: 14)
-            }
-        }
     }
 }
 
@@ -144,7 +94,7 @@ private struct MemoryBreakdownRow: View {
     let value: UInt64
     let total: UInt64
     let color: Color
-    
+
     var body: some View {
         let percent = total > 0 ? Double(value) / Double(total) * 100 : 0
         return DetailRow(color: color, label: label, value: "\(StatsFormatting.bytes(value)) · \(StatsFormatting.percentage(percent))")

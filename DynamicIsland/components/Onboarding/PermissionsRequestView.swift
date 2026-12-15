@@ -37,11 +37,13 @@ struct PermissionRequestView: View {
                 .scaledToFit()
                 .frame(width: 70, height: 56)
                 .foregroundColor(.accentColor)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityHidden(true)
                 .padding(.top, 32)
 
             Text(title)
-                .font(.title)
-                .fontWeight(.semibold)
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                .accessibilityAddTraits(.isHeader)
 
             Text(description)
                 .multilineTextAlignment(.center)

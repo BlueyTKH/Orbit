@@ -80,7 +80,7 @@ struct OrbitWidgetsSettings: View {
                 ForEach(hub.devices) { device in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Label(device.name, systemImage: device.symbol)
+                            Label(device.name, systemImage: device.widgetSymbol)
                             Spacer()
                             Text(device.usableLevel(at: Date()).map { "\($0)%" + (device.charging ? " · Charging" : "") }
                                 ?? (device.connected ? "Reading unavailable" : "Offline")).foregroundStyle(.secondary)

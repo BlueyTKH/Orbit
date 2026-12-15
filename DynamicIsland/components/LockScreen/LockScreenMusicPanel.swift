@@ -21,14 +21,9 @@ import Defaults
 
 
 struct LockScreenMusicPanel: View {
-    private struct GlassLogSnapshot: Equatable {
-        let style: LockScreenGlassStyle
-        let customizationMode: LockScreenGlassCustomizationMode
-        let variantRawValue: Int
-        let usesLiquidGlass: Bool
-    }
-
-    static let collapsedHeight: CGFloat = 180
+    // The header, transport and inline seek row need about 166pt together.
+    // Leave room for both foreground insets before clipping the rounded card.
+    static let collapsedHeight: CGFloat = 200
     /// The width the panel starts at, and what "reset to default" restores.
     ///
     /// Also the value `Defaults.Key.lockScreenMusicPanelWidth` defaults to, so the
@@ -63,14 +58,8 @@ struct LockScreenMusicPanel: View {
     /// Whether the pointer is resting on the panel, which holds the collapse
     /// timer off entirely rather than merely restarting it.
     @State private var isPointerInsidePanel = false
-    @State private var lastLoggedGlassSnapshot: GlassLogSnapshot?
-    @Default(.lockScreenGlassStyle) var lockScreenGlassStyle
-    @Default(.lockScreenGlassCustomizationMode) private var glassCustomizationMode
-    @Default(.lockScreenMusicLiquidGlassVariant) private var musicGlassVariant
     @Default(.lockScreenShowAppIcon) var showAppIcon
     @Default(.lockScreenPanelShowsBorder) var showPanelBorder
-    @Default(.lockScreenMusicUsesEnhancedLiquidBorder) private var useEnhancedLiquidBorder
-    @Default(.lockScreenPanelUsesBlur) var enableBlur
     @Default(.showMediaOutputControl) private var showMediaOutputControl
     @Default(.alwaysShowLockScreenVolume) private var alwaysShowVolume
     @Default(.showShuffleAndRepeat) private var showShuffleAndRepeat
@@ -194,31 +183,12 @@ struct LockScreenMusicPanel: View {
     // space along the bottom edge, and whatever falls short pins the row
     // against it.
     //
-    // Collapsed, the fixed part of the panel already overruns its 180pt, so the
-    // volume row has to pay for that overrun as well as for itself. Measured
-    // rather than derived this time: with the row showing, the content stack
-    // comes to 192.5pt, which with 16pt and 12pt insets needs 220.5pt of panel.
-    //
-    // 40 gave exactly 220 -- half a point short, so the capsule was not merely
-    // tight against the bottom edge but clipped by it, while the transport row
-    // above left roughly 33pt of air. That reads as a bar stuck to the bottom
-    // of the panel, which is what it is. 48 clears the shortfall and leaves the
-    // capsule about 20pt of room beneath it.
-    //
-    // (Earlier values: 72/88 were sized for a boxed slider with an icon and a
-    // percentage label, and left obvious dead space; 32 was this arithmetic
-    // done without the overrun at all.)
-    //
     // The lyrics row is 8pt of inset and up to two 15pt lines, plus the same
     // 14pt gap: 52, with a little over.
     private let collapsedSliderExtraHeight: CGFloat = 48
     private let expandedSliderExtraHeight: CGFloat = 44
     private let collapsedLyricsExtraHeight: CGFloat = 56
     private let expandedLyricsExtraHeight: CGFloat = 96
-
-    private var shouldUseFrostedBlur: Bool {
-        enableBlur && !usesLiquidGlass
-    }
 
     private var currentSize: CGSize {
         let base = isExpanded ? Self.expandedSize : collapsedPanelSize
@@ -246,24 +216,9 @@ struct LockScreenMusicPanel: View {
         isExpanded ? expandedPanelCornerRadius : collapsedPanelCornerRadius
     }
 
-    private var usesCustomLiquidGlass: Bool {
-        glassCustomizationMode == .customLiquid
-    }
-
-    private var usesStandardLiquidGlass: Bool {
-        guard glassCustomizationMode == .standard else { return false }
-        if #available(macOS 26.0, *) {
-            return lockScreenGlassStyle == .liquid
-        }
-        return false
-    }
-
     private var usesLiquidGlass: Bool {
-        usesCustomLiquidGlass || usesStandardLiquidGlass
-    }
-
-    private var usesEnhancedCustomLiquidBorder: Bool {
-        usesCustomLiquidGlass && useEnhancedLiquidBorder
+        if #available(macOS 26.0, *) { return true }
+        return false
     }
 
     private var hidesInlineArtworkForSpotifyCanvasFallback: Bool {
@@ -336,7 +291,6 @@ struct LockScreenMusicPanel: View {
             if musicManager.isAppleMusicActive {
                 Task { await airPlayManager.refreshDevices() }
             }
-            logGlassState(reason: "Panel appeared")
         }
         .onDisappear {
             isActive = false
@@ -394,17 +348,6 @@ struct LockScreenMusicPanel: View {
                 updatePanelSize()
             }
         }
-        .onChange(of: lockScreenGlassStyle) { _, _ in
-            logGlassState(reason: "Glass style updated")
-        }
-        .onChange(of: glassCustomizationMode) { _, _ in
-            logGlassState(reason: "Glass mode updated")
-        }
-        .onChange(of: musicGlassVariant) { _, _ in
-            if usesCustomLiquidGlass {
-                logGlassState(reason: "Liquid variant updated")
-            }
-        }
         .scaleEffect(animator.isPresented ? 1 : 0.9, anchor: .center)
         .opacity(animator.isPresented ? 1 : 0)
         .animation(.spring(response: 0.52, dampingFraction: 0.8), value: animator.isPresented)
@@ -432,11 +375,19 @@ struct LockScreenMusicPanel: View {
     private var collapsedLayout: some View {
         VStack(spacing: 12) {
             collapsedHeader
-            progressBar
-                .padding(.top, 4)
-                .frame(maxWidth: .infinity)
-            playbackControls(alignment: .center)
-                .padding(.top, 4)
+            if usesLiquidGlass {
+                glassTransport(alignment: .center)
+                    .padding(.top, 4)
+                progressBar
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity)
+            } else {
+                progressBar
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity)
+                playbackControls(alignment: .center)
+                    .padding(.top, 4)
+            }
         }
     }
 
@@ -445,10 +396,7 @@ struct LockScreenMusicPanel: View {
             if hidesInlineArtworkForSpotifyCanvasFallback {
                 VStack(alignment: .leading, spacing: 20) {
                     expandedHeader
-                    progressBar
-                        .padding(.top, 10)
-                        .frame(maxWidth: .infinity)
-                    playbackControls(alignment: .leading)
+                    expandedTransportAndProgress(canvasFallback: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -458,9 +406,7 @@ struct LockScreenMusicPanel: View {
 
                     VStack(alignment: .leading, spacing: expandedColumnSpacing) {
                         expandedHeader
-                        progressBar
-                            .frame(maxWidth: .infinity)
-                        playbackControls(alignment: .leading)
+                        expandedTransportAndProgress(canvasFallback: false)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
@@ -474,6 +420,31 @@ struct LockScreenMusicPanel: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .center)
+    }
+
+    @ViewBuilder
+    private func expandedTransportAndProgress(canvasFallback: Bool) -> some View {
+        if usesLiquidGlass {
+            glassTransport(alignment: .leading)
+                .padding(.top, canvasFallback ? 10 : 0)
+            progressBar.frame(maxWidth: .infinity)
+        } else {
+            progressBar
+                .padding(.top, canvasFallback ? 10 : 0)
+                .frame(maxWidth: .infinity)
+            playbackControls(alignment: .leading)
+        }
+    }
+
+    private func glassTransport(alignment: Alignment) -> some View {
+        playbackControls(alignment: alignment)
+            .background {
+                RoundedRectangle(cornerRadius: isExpanded ? 19 : 14)
+                    .fill(widgetAppearance.primary(opacity: 0.09))
+                    .padding(.horizontal, -5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
 
     private var collapsedHeader: some View {
@@ -1491,14 +1462,21 @@ struct LockScreenMusicPanel: View {
         Group {
             if usesSpotifyCanvasFallbackContentPresentation {
                 canvasFallbackScrim
-            } else if usesCustomLiquidGlass {
-                customLiquidPanelBackdrop
-            } else if usesStandardLiquidGlass {
-                standardLiquidPanelBackdrop
-            } else if shouldUseFrostedBlur {
-                frostedPanelBackground
+            } else if usesLiquidGlass {
+                liquidPanelBackdrop
             } else {
-                opaquePanelBackground
+                frostedPanelBackground
+            }
+        }
+        .overlay(alignment: .top) {
+            if usesLiquidGlass {
+                Capsule()
+                    .fill(LinearGradient(colors: [.clear, OrbitNotchPalette.signal.opacity(0.65), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 96, height: 1)
+                    .padding(.top, 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .environment(\.colorScheme, widgetAppearance.materialColorScheme)
@@ -1531,20 +1509,10 @@ struct LockScreenMusicPanel: View {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder
-    private var standardLiquidPanelBackdrop: some View {
-        if #available(macOS 26.0, *) {
-            GlassTextBackdrop(cornerRadius: panelCornerRadius)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder
-    private var customLiquidPanelBackdrop: some View {
-        LiquidGlassBackground(variant: musicGlassVariant, cornerRadius: panelCornerRadius) {
-            Color.white.opacity(0.04)
+    private var liquidPanelBackdrop: some View {
+        LiquidGlassBackground(cornerRadius: panelCornerRadius) {
+            LinearGradient(colors: [OrbitNotchPalette.signal.opacity(0.09), .clear],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
@@ -1559,17 +1527,9 @@ struct LockScreenMusicPanel: View {
             .accessibilityHidden(true)
     }
 
-    private var opaquePanelBackground: some View {
-        RoundedRectangle(cornerRadius: panelCornerRadius)
-            .fill(widgetAppearance.usesLightGlyphs ? Color.black.opacity(0.45) : Color.white.opacity(0.55))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     @ViewBuilder
     private var panelBorderOverlay: some View {
-        if usesEnhancedCustomLiquidBorder {
+        if usesLiquidGlass {
             ZStack {
                 RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous)
                     .stroke(
@@ -1600,13 +1560,6 @@ struct LockScreenMusicPanel: View {
                     )
             }
             .allowsHitTesting(false)
-        } else if usesLiquidGlass {
-            RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous)
-                .stroke(
-                    Color.white.opacity(usesCustomLiquidGlass ? 0.15 : 0.14),
-                    lineWidth: usesCustomLiquidGlass ? 0.95 : 0.9
-                )
-                .allowsHitTesting(false)
         } else {
             RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous)
                 .stroke(Color.white.opacity(0.35), lineWidth: 1.4)
@@ -1624,18 +1577,13 @@ struct LockScreenMusicPanel: View {
 
     @ViewBuilder
     private func albumArtBackground(cornerRadius: CGFloat) -> some View {
-        if usesCustomLiquidGlass {
-            customLiquidAlbumArtBackground(cornerRadius: cornerRadius)
-        } else if usesStandardLiquidGlass {
-            if #available(macOS 26.0, *) {
-                clearLiquidGlassSurface(cornerRadius: cornerRadius)
+        if #available(macOS 26.0, *) {
+            LiquidGlassBackground(cornerRadius: cornerRadius) {
+                Color.clear
             }
-        } else if shouldUseFrostedBlur {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(.ultraThinMaterial)
         } else {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(Color.black.opacity(0.35))
+                .fill(.ultraThinMaterial)
         }
     }
 
@@ -1663,71 +1611,6 @@ struct LockScreenMusicPanel: View {
             ? musicManager.albumArt.size.width / musicManager.albumArt.size.height
             : 1
         return aspectRatio > 1.0 ? baseCornerRadius / 3 : baseCornerRadius
-    }
-
-    @available(macOS 26.0, *)
-    private func clearLiquidGlassSurface(cornerRadius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(.clear)
-            .glassEffect(
-                .clear.interactive(),
-                in: .rect(cornerRadius: cornerRadius)
-            )
-    }
-
-    @ViewBuilder
-    private func customLiquidAlbumArtBackground(cornerRadius: CGFloat) -> some View {
-        LiquidGlassBackground(variant: musicGlassVariant, cornerRadius: cornerRadius) {
-            Color.clear
-        }
-    }
-
-    private func logGlassState(reason: String) {
-        let snapshot = GlassLogSnapshot(
-            style: lockScreenGlassStyle,
-            customizationMode: glassCustomizationMode,
-            variantRawValue: musicGlassVariant.rawValue,
-            usesLiquidGlass: usesLiquidGlass
-        )
-        guard snapshot != lastLoggedGlassSnapshot else { return }
-        lastLoggedGlassSnapshot = snapshot
-
-        struct ComponentState {
-            let name: String
-            let isLiquid: Bool
-        }
-
-        let states = [
-            ComponentState(name: "Panel Shell", isLiquid: usesLiquidGlass),
-            ComponentState(name: "Control Capsules", isLiquid: usesLiquidGlass),
-            ComponentState(name: "Volume Slider", isLiquid: usesLiquidGlass),
-            ComponentState(name: "Album Art Plate", isLiquid: usesLiquidGlass)
-        ]
-
-        let componentSummary = states.map { entry -> String in
-            let mode = entry.isLiquid ? "Liquid" : "Frosted"
-            return "\(entry.name)=\(mode)"
-        }.joined(separator: ", ")
-
-        let modeDescription: String
-        if usesCustomLiquidGlass {
-            modeDescription = "Custom Liquid (variant \(musicGlassVariant.rawValue))"
-        } else if usesStandardLiquidGlass {
-            modeDescription = "Standard Liquid"
-        } else {
-            modeDescription = lockScreenGlassStyle.rawValue
-        }
-
-        print("[LockScreenMusicPanel] \(reason) – customization=\(glassCustomizationMode.rawValue), mode=\(modeDescription), components[\(componentSummary)], macOS \(currentOSVersionDescription())")
-
-        if glassCustomizationMode == .standard && lockScreenGlassStyle == .liquid && !usesStandardLiquidGlass {
-            print("[LockScreenMusicPanel] Liquid Glass requested but unavailable on this macOS build. Falling back to frosted visuals.")
-        }
-    }
-
-    private func currentOSVersionDescription() -> String {
-        let version = ProcessInfo.processInfo.operatingSystemVersion
-        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
     }
 
     private func logPanelAppearance(event: String = "✅ View appeared") {
@@ -1921,28 +1804,6 @@ private struct PanelControlButton: View {
     enum WiggleDirection {
         case clockwise
         case counterClockwise
-    }
-}
-
-@available(macOS 26.0, *)
-private struct GlassTextBackdrop: View {
-    let cornerRadius: CGFloat
-
-    var body: some View {
-        GeometryReader { proxy in
-            let dynamicFontSize = max(min(proxy.size.width, proxy.size.height) / 8, 42)
-
-            Text("Lock Screen Liquid Glass")
-                .font(.system(size: dynamicFontSize, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.clear)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .glassEffect(
-                    .clear.interactive(),
-                    in: .rect(cornerRadius: cornerRadius)
-                )
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 

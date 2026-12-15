@@ -109,6 +109,7 @@ struct TimerPopover: View {
         withAnimation(.smooth) {
             timerManager.startTimer(duration: preset.duration, name: preset.name, preset: preset)
         }
+        DynamicIslandViewCoordinator.shared.clockActivityDidStart()
         dismiss()
     }
 }
@@ -194,6 +195,7 @@ private struct ActiveTimerSection: View {
         withAnimation(.smooth) {
             if timerManager.isPaused {
                 timerManager.resumeTimer()
+                DynamicIslandViewCoordinator.shared.clockActivityDidStart()
             } else {
                 timerManager.pauseTimer()
             }

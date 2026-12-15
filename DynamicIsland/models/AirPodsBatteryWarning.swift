@@ -142,8 +142,12 @@ struct AirPodsBatteryWarningTracker {
 }
 
 enum AirPodsBatteryWarningLayout {
-    static func surface(closed: CGSize, style: BatteryNotificationStyle) -> CGSize {
-        CGSize(width: closed.width + (style == .compact ? 180 : 150),
+    static func surface(closed: CGSize, style: BatteryNotificationStyle, island: Bool = false) -> CGSize {
+        if island {
+            return style == .compact ? CGSize(width: 190, height: max(30, closed.height))
+                : CGSize(width: 236, height: 74)
+        }
+        return CGSize(width: closed.width + (style == .compact ? 180 : 150),
                height: closed.height + (style == .compact ? 0 : 75))
     }
 }
@@ -166,13 +170,49 @@ enum AirPodsNativeWarningReplayPolicy {
     }
 }
 
+/// A short-lived expectation created only when Orbit presents a real accessory event.
+struct AirPodsBannerExpectation: Equatable {
+    let name: String
+    let aliases: [String]
+    let labels: [String]
+    let expires: Date
+    let isConnection: Bool
+
+    func matches(owner: String, texts: [String], size: CGSize, now: Date) -> Bool {
+        guard now < expires, AirPodsNativeLowBatteryMatcher.owners.contains(owner),
+              (100...650).contains(size.width), (18...130).contains(size.height) else { return false }
+        return matchesLabels(texts)
+    }
+
+    func matchesSmartRoutingConnection(owner: String, identifier: String, texts: [String], size: CGSize, now: Date) -> Bool {
+        guard isConnection, now < expires, owner == "com.apple.MenuBarAgent",
+              identifier == "smart-routing-system-banner",
+              (100...650).contains(size.width), (131...190).contains(size.height) else { return false }
+        return matchesLabels(texts)
+    }
+
+    private func matchesLabels(_ texts: [String]) -> Bool {
+        let normalize = AirPodsNativeLowBatteryMatcher.normalized
+        let values = Set(texts.flatMap { text in
+            [normalize(text)] + text.components(separatedBy: CharacterSet(charactersIn: ",;•·\n")).map(normalize)
+        })
+        let names = ([name] + aliases).map(normalize).filter { !$0.isEmpty }
+        return names.contains { name in
+            labels.map(normalize).contains { label in
+                !label.isEmpty && ((values.contains(name) && values.contains(label))
+                    || values.contains(name + ", " + label) || values.contains(name + " " + label))
+            }
+        }
+    }
+}
+
 /// Match the exact native low-battery label, a connected device and a small popup.
 /// Normal connection/listening-mode popups and larger settings panels do not match.
 enum AirPodsNativeLowBatteryMatcher {
-    static let owners = Set(["com.apple.controlcenter", "com.apple.BluetoothUIService", "com.apple.BluetoothUIServer"])
+    static let owners = Set(["com.apple.controlcenter", "com.apple.MenuBarAgent", "com.apple.BluetoothUIService", "com.apple.BluetoothUIServer"])
     static func match(owner: String, texts: [String], width: CGFloat, height: CGFloat,
                       readings: [AirPodsBatteryReading], labels: [String], aliases: [String: [String]] = [:], excludedLabels: [String] = ["Case Low Battery"], now: Date) -> AirPodsBatteryReading? {
-        guard owners.contains(owner), (100...650).contains(width), (28...190).contains(height),
+        guard owners.contains(owner), (100...650).contains(width), (18...190).contains(height),
               texts.contains(where: { text in labels.contains { label in
                   let text = normalized(text); let label = normalized(label)
                   return !label.isEmpty && (text == label || text.hasPrefix(label + " ") || text.hasSuffix(" " + label))
@@ -215,7 +255,7 @@ enum AirPodsNativeLowBatteryMatcher {
         return AirPodsBatteryReading(address: reading.address, name: reading.name, symbol: reading.symbol,
             left: nil, right: nil, main: level, observedAt: now)
     }
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }

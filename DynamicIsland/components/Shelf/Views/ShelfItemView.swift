@@ -61,11 +61,18 @@ struct ShelfItemView: View {
     var body: some View {
         ZStack {
             if !shouldHideDuringDrag {
-                VStack(alignment: .center, spacing: 2) {
-                    iconView
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        iconView
+                        Text(kindLabel)
+                            .font(OrbitNotchPalette.caption)
+                            .foregroundStyle(OrbitNotchPalette.quietInk)
+                            .lineLimit(1)
+                    }
                     textView
                 }
-                .frame(width: 105)
+                .padding(8)
+                .frame(width: 105, height: 88, alignment: .topLeading)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 5)
                 .background(backgroundView)
@@ -153,19 +160,26 @@ struct ShelfItemView: View {
         Image(nsImage: viewModel.thumbnail ?? viewModel.icon ?? NSImage())
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.15), radius: 3, x: 0, y: 2)
+            .frame(width: 27, height: 27)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .accessibilityHidden(true)
     }
 
     private var textView: some View {
         Text(viewModel.displayName)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Color.white)
+            .font(OrbitNotchPalette.label)
+            .foregroundStyle(OrbitNotchPalette.ink)
             .lineLimit(2)
             .truncationMode(.middle)
-            .multilineTextAlignment(.center)
-            .frame(height: 30, alignment: .top)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var kindLabel: LocalizedStringKey {
+        switch item.kind {
+        case .file: "File"
+        case .text: "Text"
+        case .link: "Link"
+        }
     }
 
     /// Hover-revealed circular remove button in the top-trailing corner.
@@ -214,7 +228,7 @@ struct ShelfItemView: View {
         } else if isSelected {
             return Color.accentColor.opacity(0.15)
         } else {
-            return Color.clear
+            return OrbitNotchPalette.well
         }
     }
 
@@ -224,7 +238,7 @@ struct ShelfItemView: View {
         } else if isSelected {
             return Color.accentColor.opacity(0.8)
         } else {
-            return Color.clear
+            return OrbitNotchPalette.rule
         }
     }
 

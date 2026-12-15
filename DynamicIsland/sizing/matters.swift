@@ -141,7 +141,7 @@ func enabledStandardTabCount() -> Int {
     var count = 0
 
     // Home tab
-    if Defaults[.showStandardMediaControls] || Defaults[.showCalendar] || Defaults[.showMirror] {
+    if Defaults[.showStandardMediaControls] || Defaults[.showCalendar] || Defaults[.showMirror] || Defaults[.enableTimerFeature] {
         count += 1
     }
 
@@ -205,28 +205,15 @@ let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: 
 /// crowded when lyrics are on.
 let inlineLyricsLineHeight: CGFloat = 18
 
-/// Grows the open notch by one lyrics line when the home tab renders inline lyrics.
-///
-/// The extra height is applied whenever inline lyrics are enabled rather than only
-/// while a line is on screen, so the notch keeps a stable height between lyric lines.
-///
+/// Home and Timer use the same expanded height so a clock can return home
+/// without resizing the window underneath the crossfade.
 func inlineLyricsAdjustedNotchSize(
     from baseSize: CGSize,
-    isHomeTabActive: Bool
+    view: NotchViews?
 ) -> CGSize {
-    // The same conditions `sideLyricsRequiredNotchWidth` tests, for the same
-    // reason: the extra line belongs to the standard player, so it is only
-    // owed when that player is on screen to draw it. Without the last two the
-    // notch grew for a line nobody could see whenever the player was switched
-    // off, or hidden by auto-hide with nothing playing.
-    guard isHomeTabActive,
-          Defaults[.enableLyrics],
-          Defaults[.showCalendar],
-          Defaults[.showStandardMediaControls],
-          (!Defaults[.autoHideInactiveNotchMediaPlayer] || MusicManager.shared.hasActiveSession)
-    else {
-        return baseSize
-    }
+    guard view == .home || view == .timer,
+          Defaults[.enableLyrics], Defaults[.showStandardMediaControls]
+    else { return baseSize }
 
     var adjustedSize = baseSize
     adjustedSize.height += inlineLyricsLineHeight

@@ -1,10 +1,10 @@
 <p align="center">
-	<img src=".github/assets/atoll-logo.png" alt="Atoll logo" width="100">
+	<img src=".github/assets/orbit-icon.png" alt="Orbit logo" width="100">
 </p>
 
-# Contributing to Atoll
+# Contributing to Orbit
 
-Thank you for your interest in contributing to Atoll! We welcome contributions from everyone—developers, designers, testers, and documentation writers. Please read the following guidelines to help us maintain a collaborative and high-quality project.
+Thank you for your interest in contributing to Orbit! We welcome contributions from everyone—developers, designers, testers, and documentation writers. Please read the following guidelines to help us maintain a collaborative and high-quality project.
 
 ## Table of Contents
 - [How to Contribute](#how-to-contribute)
@@ -37,19 +37,19 @@ We are committed to fostering a welcoming and inclusive environment. Please read
 ## Development Setup
 
 - **Requirements:**
-	- macOS Sonoma 14.0 or later
-	- Xcode 15.0+ with Swift 5.9 toolchain
+	- Apple silicon Mac running macOS 14.6 or later
+	- Current Xcode with the macOS SDK used by [Orbit CI](.github/workflows/ci.yml)
 	- MacBook with a notch (for full feature testing)
 - **Clone the repo:**
 	```bash
-	git clone https://github.com/Ebullioscopic/Atoll.git
-	cd Atoll
-	open NotchFlow.xcodeproj
+	git clone https://github.com/BlueyTKH/Orbit.git
+	cd Orbit
+	open Orbit.xcodeproj
 	```
 - **Build & Run:**
 	- Select your Mac as the run destination in Xcode.
 	- Build and run (Cmd+R).
-	- Grant any requested permissions.
+	- Grant only the permissions needed for the feature you are testing.
 
 ## Pull Request Process
 
@@ -89,9 +89,9 @@ We are committed to fostering a welcoming and inclusive environment. Please read
 
 ## Community & Support
 
-- Join our [Discord community](https://discord.gg/zvjB4tJBkt) for discussion, support, and collaboration.
+- Report bugs and suggest improvements in [Orbit issues](https://github.com/BlueyTKH/Orbit/issues).
 - Be respectful and constructive in all interactions.
 
 ---
 
-Thank you for helping make Atoll better!
+Thank you for helping make Orbit better!

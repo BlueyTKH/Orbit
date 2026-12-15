@@ -1,6 +1,20 @@
 import SwiftUI
 import Defaults
 
+/// Animate the shell and its top-edge fill in one transaction. With stable
+/// briefing state, other activities keep their own animation transactions.
+struct BriefingMotion: ViewModifier {
+    let reduced: Bool
+    let visible: Bool
+    let detailed: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .animation(reduced ? nil : .smooth(duration: 0.30), value: visible)
+            .animation(reduced ? nil : .smooth(duration: 0.22), value: detailed)
+    }
+}
+
 struct NotchBriefingView: View {
     let report: NotchBriefing
     let closed: CGSize
@@ -76,7 +90,7 @@ struct NotchBriefingView: View {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
-        .foregroundStyle(.white)
+        .foregroundStyle(OrbitNotchPalette.ink)
         .accessibilityElement(children: detailed ? .contain : .combine)
     }
 
@@ -84,7 +98,7 @@ struct NotchBriefingView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 Image(systemName: symbol).symbolRenderingMode(.multicolor)
-                Text(title).font(.headline).lineLimit(1)
+                Text(title).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1)
                 Spacer()
                 recordingDot
                 if case .weather = report {
@@ -121,7 +135,7 @@ struct NotchBriefingView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.white.opacity(0.72))
+            .foregroundStyle(OrbitNotchPalette.quietInk)
             .lineLimit(1)
 
             if let hourly = weather.details?.hourly, !hourly.isEmpty {
@@ -135,7 +149,13 @@ struct NotchBriefingView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
-                        .background(accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 8))
+                        .background(alignment: .top) {
+                            Rectangle()
+                                .fill(accent.opacity(0.44))
+                                .frame(height: 1)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
             } else if let location = weather.locationName {
@@ -203,6 +223,7 @@ struct NotchBriefingView: View {
 
 struct NotchBriefingSettings: View {
     @Default(.enableWeatherBriefing) private var weatherEnabled
+    @Default(.lastWeatherBriefing) private var lastWeather
     @Default(.weatherBriefingInterval) private var interval
     @Default(.enableMorningBriefing) private var morningEnabled
     @Default(.morningBriefingTime) private var morningTime
@@ -223,6 +244,13 @@ struct NotchBriefingSettings: View {
                 }
             }
             .disabled(!weatherEnabled)
+            if weatherEnabled {
+                if let lastWeather {
+                    LabeledContent("Last weather report", value: lastWeather.formatted(date: .abbreviated, time: .shortened))
+                }
+                Text("If your Mac sleeps or another activity interrupts, one current report appears when the notch is available again.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Toggle("Daily summary", isOn: $morningEnabled)
             DatePicker("Morning time", selection: Binding(get: { morningDate }, set: { date in
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: date)

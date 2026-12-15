@@ -5,6 +5,11 @@ set -euo pipefail
 APP_PATH=${1:?Usage: sign_local_release.sh app-path signing-identity}
 SIGNING_IDENTITY=${2:?A certificate-backed signing identity is required}
 [[ "$SIGNING_IDENTITY" != "-" ]] || { echo 'Ad-hoc release signing is not supported.' >&2; exit 1; }
+case "${3:-local}" in
+    local) timestamp_option=--timestamp=none; signing_options=("$timestamp_option") ;;
+    distribution) timestamp_option=--timestamp; signing_options=(--options runtime "$timestamp_option") ;;
+    *) echo 'Signing mode must be local or distribution.' >&2; exit 1 ;;
+esac
 SCRIPT_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENTITLEMENTS_PATH="$SCRIPT_ROOT/DynamicIsland/DynamicIsland.entitlements"
 [[ -d "$APP_PATH/Contents" ]] || exit 1
@@ -15,14 +20,27 @@ for nested in \
     "$APP_PATH/Contents/Frameworks/Lottie.framework" \
     "$APP_PATH/Contents/Resources/MediaRemoteAdapter.framework" \
     "$APP_PATH/Contents/Helpers/NowPlayingTestClient"; do
-    /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --timestamp=none "$nested"
+    /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" "${signing_options[@]}" "$nested"
 done
-if [[ -d "$APP_PATH/Contents/PlugIns/OrbitWidgets.appex" ]]; then
-    /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --timestamp=none --entitlements "$SCRIPT_ROOT/OrbitWidgets/OrbitWidgets.entitlements" "$APP_PATH/Contents/PlugIns/OrbitWidgets.appex"
+
+sparkle="$APP_PATH/Contents/Frameworks/Sparkle.framework"
+if [[ -d "$sparkle" ]]; then
+    for nested in "$sparkle/Versions/Current/Autoupdate" \
+        "$sparkle/Versions/Current/Updater.app" \
+        "$sparkle/Versions/Current/XPCServices/"*.xpc \
+        "$sparkle"; do
+        /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --options runtime "$timestamp_option" \
+            --preserve-metadata=identifier,entitlements "$nested"
+    done
 fi
-/usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --timestamp=none --entitlements "$ENTITLEMENTS_PATH" "$APP_PATH"
+
+if [[ -d "$APP_PATH/Contents/PlugIns/OrbitWidgets.appex" ]]; then
+    /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" "${signing_options[@]}" --entitlements "$SCRIPT_ROOT/OrbitWidgets/OrbitWidgets.entitlements" "$APP_PATH/Contents/PlugIns/OrbitWidgets.appex"
+fi
+/usr/bin/codesign --force --sign "$SIGNING_IDENTITY" "${signing_options[@]}" --entitlements "$ENTITLEMENTS_PATH" "$APP_PATH"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 FINAL_ENTITLEMENTS_PATH=$(mktemp /private/tmp/notchflow-entitlements.XXXXXX)
+trap 'rm -f "$FINAL_ENTITLEMENTS_PATH"' EXIT
 /usr/bin/codesign -d --entitlements :- "$APP_PATH" > "$FINAL_ENTITLEMENTS_PATH"
 for required in com.apple.security.device.camera com.apple.security.automation.apple-events; do
     [[ "$(/usr/libexec/PlistBuddy -c "Print :$required" "$FINAL_ENTITLEMENTS_PATH")" == true ]] || exit 1

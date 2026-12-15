@@ -20,44 +20,37 @@ import SwiftUI
 
 struct NetworkStatsDetailView: View {
     @ObservedObject private var statsManager = StatsManager.shared
-    
-    private let downloadColor = Color.orange
-    private let uploadColor = Color.red
-    private let cardBackground = Color(nsColor: .windowBackgroundColor).opacity(0.65)
-    
+
+    private let downloadColor = OrbitNotchPalette.signal
+    private let uploadColor = OrbitNotchPalette.violet
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                StatsCard(title: String(localized: "Network Overview"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    NetworkOverview(
-                        download: statsManager.networkDownload,
-                        upload: statsManager.networkUpload,
-                        avgDownload: average(statsManager.networkDownloadHistory),
-                        avgUpload: average(statsManager.networkUploadHistory),
-                        peakDownload: statsManager.networkDownloadHistory.max() ?? 0,
-                        peakUpload: statsManager.networkUploadHistory.max() ?? 0,
-                        downloadColor: downloadColor,
-                        uploadColor: uploadColor
-                    )
-                }
-                
-                StatsCard(title: String(localized: "Interfaces"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    NetworkInterfacesCard(
-                        interfaces: statsManager.networkInterfaces,
-                        downloadColor: downloadColor,
-                        uploadColor: uploadColor
-                    )
-                }
-                
-                StatsCard(title: String(localized: "Session Totals"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    NetworkTotalsView(totals: statsManager.networkTotals, downloadColor: downloadColor, uploadColor: uploadColor)
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            OrbitStatsDetailSection(title: String(localized: "Network Overview")) {
+                NetworkOverview(
+                    avgDownload: average(statsManager.networkDownloadHistory),
+                    avgUpload: average(statsManager.networkUploadHistory),
+                    peakDownload: statsManager.networkDownloadHistory.max() ?? 0,
+                    peakUpload: statsManager.networkUploadHistory.max() ?? 0,
+                    downloadColor: downloadColor,
+                    uploadColor: uploadColor
+                )
             }
-            .padding(16)
+
+            OrbitStatsDetailSection(title: String(localized: "Interfaces")) {
+                NetworkInterfacesCard(
+                    interfaces: statsManager.networkInterfaces,
+                    downloadColor: downloadColor,
+                    uploadColor: uploadColor
+                )
+            }
+
+            OrbitStatsDetailSection(title: String(localized: "Session Totals")) {
+                NetworkTotalsView(totals: statsManager.networkTotals, downloadColor: downloadColor, uploadColor: uploadColor)
+            }
         }
-        .frame(minWidth: 360, minHeight: 340)
     }
-    
+
     private func average(_ values: [Double]) -> Double {
         guard !values.isEmpty else { return 0 }
         let filtered = values.filter { $0 > 0 }
@@ -67,40 +60,31 @@ struct NetworkStatsDetailView: View {
 }
 
 private struct NetworkOverview: View {
-    let download: Double
-    let upload: Double
     let avgDownload: Double
     let avgUpload: Double
     let peakDownload: Double
     let peakUpload: Double
     let downloadColor: Color
     let uploadColor: Color
-    
+
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Download")
-                    .font(.headline)
+                    .font(OrbitNotchPalette.label)
                     .foregroundColor(downloadColor)
-                Text(StatsFormatting.throughput(download))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
                 DetailRow(color: downloadColor.opacity(0.6), label: "Average", value: StatsFormatting.throughput(avgDownload))
                 DetailRow(color: downloadColor.opacity(0.45), label: "Peak", value: StatsFormatting.throughput(peakDownload))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            
+
             Divider()
-                .frame(height: 110)
-                .overlay(Color.white.opacity(0.06))
-            
+                .frame(height: 48)
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("Upload")
-                    .font(.headline)
+                    .font(OrbitNotchPalette.label)
                     .foregroundColor(uploadColor)
-                Text(StatsFormatting.throughput(upload))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
                 DetailRow(color: uploadColor.opacity(0.6), label: String(localized: "Average"), value: StatsFormatting.throughput(avgUpload))
                 DetailRow(color: uploadColor.opacity(0.45), label: String(localized: "Peak"), value: StatsFormatting.throughput(peakUpload))
             }
@@ -113,14 +97,14 @@ private struct NetworkTotalsView: View {
     let totals: NetworkTotals
     let downloadColor: Color
     let uploadColor: Color
-    
+
     var body: some View {
         VStack(spacing: 10) {
             DetailRow(color: downloadColor.opacity(0.75), label: String(localized: "Downloaded"), value: formattedBytes(totals.downloadedMB))
             DetailRow(color: uploadColor.opacity(0.75), label: String(localized: "Uploaded"), value: formattedBytes(totals.uploadedMB))
         }
     }
-    
+
     private func formattedBytes(_ megabytes: Double) -> String {
         let bytes = UInt64(megabytes * 1_048_576)
         return StatsFormatting.bytes(bytes)

@@ -260,9 +260,6 @@ func applyProfileSettings(_ profiles: Set<String>) {
     
     // Lock screen glass: custom liquid glass v11 on macOS 26+
     if #available(macOS 26.0, *) {
-        Defaults[.lockScreenGlassStyle] = .liquid
-        Defaults[.lockScreenGlassCustomizationMode] = .customLiquid
-        Defaults[.lockScreenMusicLiquidGlassVariant] = .v11
     }
     
     print("✅ Applied profile settings for: \(profiles.joined(separator: ", "))")

@@ -14,6 +14,11 @@ struct AccessoryConnectionEvent: Equatable {
     var main: Int?
     var artworkModel: AirPodsArtworkModel? = nil
     var status: String { connected ? "Connected" : "Disconnected" }
+    var showsEarbudSlots: Bool {
+        let model = artworkModel ?? .resolve(symbol: symbol, name: name)
+        return left != nil || right != nil || (model != .max && main == nil)
+    }
+    var missingLevelText: String { connected ? "…" : "—" }
     var detail: String {
         let components = [left.map { "Left \($0)%" }, right.map { "Right \($0)%" }].compactMap { $0 }
         let value = components.isEmpty ? main.map { "\($0)%" } : components.joined(separator: "  ·  ")
@@ -38,10 +43,17 @@ enum AccessoryConnectionLayout {
     static let wingWidth: CGFloat = 108
     static let outerPadding: CGFloat = 20
     static let cameraClearance: CGFloat = 8
+    static let airPodsCornerRadius: CGFloat = 22
     static let airPodsDetailHeight: CGFloat = 48
+    static let islandMouseOuterPadding: CGFloat = 10
 
     static func surface(closed: CGSize, style: BatteryNotificationStyle, kind: AccessoryKind = .mouse,
                         island: Bool = false) -> CGSize {
+        if island && kind == .mouse {
+            return style == .compact
+                ? CGSize(width: 2 * (wingWidth + islandMouseOuterPadding), height: max(32, closed.height))
+                : CGSize(width: 250, height: 74)
+        }
         if kind == .airPods {
             if island {
                 return style == .compact ? CGSize(width: 210, height: max(28, closed.height))

@@ -30,15 +30,17 @@ struct EmptyStateView: View {
         HStack {
             Image(systemName: "music.note")
                 .font(.system(size: 24))
-                .foregroundColor(.gray)
+                .foregroundStyle(OrbitNotchPalette.signal)
                 .frame(width: 80, height: 70)
+                .orbitPanel()
+                .accessibilityHidden(true)
             Text(message)
-                .font(.system(size:14))
-                .foregroundColor(.gray)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(OrbitNotchPalette.quietInk)
         }.transition(.blurReplace.animation(.spring(.bouncy(duration: 0.3)))) // Smooth animation
     }
 }
 
 #Preview {
-    EmptyStateView(message: "Play some music babies")
+    EmptyStateView(message: "Start playback to see it here")
 }

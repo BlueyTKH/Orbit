@@ -58,16 +58,17 @@ struct BreakReminderSession: Equatable {
 
 /// Break-only envelope; other activities keep their existing sizes.
 enum BreakReminderLayout {
-    static let previewHeight: CGFloat = 64
+    static let previewHeight: CGFloat = 36
+    static let previewWidth: CGFloat = 246
     static let restingWingWidth: CGFloat = 62
 
     static func islandSize(phase: BreakReminderPhase) -> CGSize {
-        phase.showsPreview ? CGSize(width: 210, height: 57) : CGSize(width: 130, height: 28)
+        phase.showsPreview ? CGSize(width: previewWidth, height: previewHeight) : CGSize(width: 130, height: 28)
     }
     static func size(phase: BreakReminderPhase, isOpen: Bool, closedSize: CGSize, openSize: CGSize) -> CGSize {
         guard phase != .idle else { return isOpen ? openSize : closedSize }
         if isOpen { return openSize }
-        return CGSize(width: phase.showsPreview ? max(320, closedSize.width + 128) : closedSize.width + restingWingWidth * 2,
+        return CGSize(width: phase.showsPreview ? max(previewWidth, closedSize.width + 48) : closedSize.width + restingWingWidth * 2,
                       height: closedSize.height + (phase.showsPreview ? previewHeight : 0))
     }
 }
@@ -145,7 +146,8 @@ final class BreakReminderManager: NSObject, ObservableObject {
         now = Date()
         advanceSession()
         guard Defaults[.breakReminderEnabled], phase == .idle,
-              let deadline = workDeadline, now >= deadline else { return }
+              let deadline = workDeadline, now >= deadline,
+              AppDelegate.shared?.hasOpenNotchPanel != true else { return }
         requestBreak()
     }
     private func advanceSession() {
@@ -223,7 +225,9 @@ struct BreakReminderNotchView: View {
                     if phase == .completed {
                         Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                     } else {
-                        Label("Rest", systemImage: "eye")
+                        BreakRestLabel()
+                            .padding(.horizontal, 9)
+                            .offset(x: 5)
                     }
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -239,21 +243,8 @@ struct BreakReminderNotchView: View {
                 }.font(.system(size: 13, weight: .semibold)).frame(width: BreakReminderLayout.restingWingWidth)
             }.frame(height: vm.effectiveClosedNotchHeight)
         } else if phase.showsPreview && vm.notchState == .closed {
-            HStack(spacing: 9) {
-                BreakReminderGlyph(phase: phase)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Take a break")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white).lineLimit(1)
-                    Text("Rest your eyes for \(max(1, Defaults[.breakDurationSeconds]))s")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
-                }
-                Spacer(minLength: 2)
-                BreakReminderActions(phase: phase, reminder: reminder)
-            }
-            .padding(.horizontal, 17)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            BreakReminderInvitationView(duration: max(1, Defaults[.breakDurationSeconds]),
+                                        start: reminder.startBreak, skip: reminder.skip)
         } else {
             HStack(spacing: 16) {
                 if phase == .resting {
@@ -334,32 +325,34 @@ struct BreakReminderNotchView: View {
     }
 }
 
-private struct BreakReminderGlyph: View {
-    let phase: BreakReminderPhase
+struct BreakReminderInvitationView: View {
+    let duration: Int
+    let start: () -> Void
+    let skip: () -> Void
 
     var body: some View {
-        Image(systemName: phase == .completed ? "checkmark" : "eye")
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.mint)
-            .frame(width: 30, height: 30)
-            .background(.mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct BreakReminderActions: View {
-    let phase: BreakReminderPhase
-    let reminder: BreakReminderManager
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if phase == .invited {
-                action("Skip", primary: false) { reminder.skip() }
-                action("Start", primary: true) { reminder.startBreak() }
-            } else if phase == .completed {
-                action("Done", primary: true) { reminder.finish() }
-            }
+        HStack(spacing: 6) {
+            Image(systemName: "eye")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.mint)
+                .accessibilityHidden(true)
+            Text("Eye break")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .fixedSize()
+                .accessibilityLabel("Take a break")
+            Text("\(duration)s")
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.72))
+                .fixedSize()
+                .accessibilityLabel("Rest your eyes for \(duration) seconds")
+            Spacer(minLength: 0)
+            action("Skip", primary: false, perform: skip)
+            action("Start", primary: true, perform: start)
         }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func action(_ label: String, primary: Bool, perform: @escaping () -> Void) -> some View {
@@ -372,6 +365,20 @@ private struct BreakReminderActions: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct BreakRestLabel: View {
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "eye")
+                .font(.system(size: 10, weight: .semibold))
+                .accessibilityHidden(true)
+            Text("Rest")
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.mint)
+        .fixedSize()
     }
 }
 
@@ -409,17 +416,8 @@ struct BreakReminderIslandView: View {
         let size = BreakReminderLayout.islandSize(phase: phase)
         Group {
             if phase.showsPreview {
-                VStack(alignment: .leading, spacing: 3) {
-                    Label("Take a break", systemImage: "eye")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.mint)
-                    HStack {
-                        Text("\(max(1, Defaults[.breakDurationSeconds]))s rest")
-                            .font(.caption2).foregroundStyle(.white.opacity(0.7))
-                        Spacer()
-                        BreakReminderActions(phase: phase, reminder: reminder)
-                    }
-                }
+                BreakReminderInvitationView(duration: max(1, Defaults[.breakDurationSeconds]),
+                                            start: reminder.startBreak, skip: reminder.skip)
             } else if phase == .completed {
                 Button { reminder.finish() } label: {
                     Label("Break complete", systemImage: "checkmark.circle.fill")
@@ -430,17 +428,16 @@ struct BreakReminderIslandView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Break complete, dismiss")
+                .padding(.horizontal, 12)
             } else {
-                HStack(spacing: 8) {
-                    Label("Rest", systemImage: "eye")
-                        .foregroundStyle(.mint)
-                    Spacer()
+                HStack(spacing: 6) {
+                    BreakRestLabel()
+                    Spacer(minLength: 0)
                     BreakCountdownChip(reminder: reminder)
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 16)
             }
         }
-        .padding(.horizontal, 12)
         .frame(width: size.width, height: size.height)
     }
 }

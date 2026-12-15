@@ -20,71 +20,55 @@ import SwiftUI
 
 struct DiskStatsDetailView: View {
     @ObservedObject private var statsManager = StatsManager.shared
-    
-    private let readColor = Color.cyan
-    private let writeColor = Color.yellow
-    private let cardBackground = Color(nsColor: .windowBackgroundColor).opacity(0.65)
-    
+
+    private let readColor = OrbitNotchPalette.signal
+    private let writeColor = OrbitNotchPalette.violet
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                StatsCard(title: String(localized: "Disk Overview"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    DiskOverview(
-                        readSpeed: statsManager.diskRead,
-                        writeSpeed: statsManager.diskWrite,
-                        peakRead: statsManager.diskReadHistory.max() ?? 0,
-                        peakWrite: statsManager.diskWriteHistory.max() ?? 0,
-                        readColor: readColor,
-                        writeColor: writeColor
-                    )
-                }
-                
-                StatsCard(title: String(localized: "Storage Devices"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    DiskDevicesCard(devices: statsManager.diskDevices, accentColor: readColor)
-                }
-                
-                StatsCard(title: String(localized: "Session Totals"), padding: 16, background: cardBackground, cornerRadius: 12) {
-                    DiskTotalsView(totals: statsManager.diskTotals, readColor: readColor, writeColor: writeColor)
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            OrbitStatsDetailSection(title: String(localized: "Disk Overview")) {
+                DiskOverview(
+                    peakRead: statsManager.diskReadHistory.max() ?? 0,
+                    peakWrite: statsManager.diskWriteHistory.max() ?? 0,
+                    readColor: readColor,
+                    writeColor: writeColor
+                )
             }
-            .padding(16)
+
+            OrbitStatsDetailSection(title: String(localized: "Storage Devices")) {
+                DiskDevicesCard(devices: statsManager.diskDevices, accentColor: readColor)
+            }
+
+            OrbitStatsDetailSection(title: String(localized: "Session Totals")) {
+                DiskTotalsView(totals: statsManager.diskTotals, readColor: readColor, writeColor: writeColor)
+            }
         }
-        .frame(minWidth: 360, minHeight: 340)
     }
 }
 
 private struct DiskOverview: View {
-    let readSpeed: Double
-    let writeSpeed: Double
     let peakRead: Double
     let peakWrite: Double
     let readColor: Color
     let writeColor: Color
-    
+
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Read")
-                    .font(.headline)
+                    .font(OrbitNotchPalette.label)
                     .foregroundColor(readColor)
-                Text(StatsFormatting.mbPerSecond(readSpeed))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
                 DetailRow(color: readColor.opacity(0.6), label: "Peak", value: StatsFormatting.mbPerSecond(peakRead))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            
+
             Divider()
-                .frame(height: 110)
-                .overlay(Color.white.opacity(0.06))
-            
+                .frame(height: 48)
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("Write")
-                    .font(.headline)
+                    .font(OrbitNotchPalette.label)
                     .foregroundColor(writeColor)
-                Text(StatsFormatting.mbPerSecond(writeSpeed))
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
                 DetailRow(color: writeColor.opacity(0.6), label: "Peak", value: StatsFormatting.mbPerSecond(peakWrite))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,14 +80,14 @@ private struct DiskTotalsView: View {
     let totals: DiskTotals
     let readColor: Color
     let writeColor: Color
-    
+
     var body: some View {
         VStack(spacing: 10) {
             DetailRow(color: readColor.opacity(0.75), label: String(localized: "Read"), value: formattedBytes(totals.readMB))
             DetailRow(color: writeColor.opacity(0.75), label: String(localized: "Written"), value: formattedBytes(totals.writtenMB))
         }
     }
-    
+
     private func formattedBytes(_ megabytes: Double) -> String {
         let bytes = UInt64(megabytes * 1_048_576)
         return StatsFormatting.bytes(bytes)

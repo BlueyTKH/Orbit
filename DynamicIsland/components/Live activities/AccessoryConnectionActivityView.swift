@@ -13,11 +13,14 @@ struct AccessoryConnectionActivityView: View {
     @Default(.useColorCodedBatteryDisplay) private var colorCodedBattery
     @Default(.useSmoothColorGradient) private var smoothGradient
     private var usesBatteryRing: Bool { event.kind != .airPods && event.connected && event.main != nil && circularBattery }
-    private var tint: Color { event.connected ? .green : .white.opacity(0.65) }
+    private var tint: Color {
+        guard event.connected else { return .white.opacity(0.65) }
+        return event.kind == .airPods ? Color(red: 0.69, green: 0.77, blue: 0.84) : .green
+    }
     private var shape: AnyShape {
         isDynamicIslandMode ? AnyShape(DynamicIslandPillShape(cornerRadius: dynamicIslandPillCornerRadiusInsets.opened))
             : AnyShape(NotchShape(topCornerRadius: topCornerRadius,
-                bottomCornerRadius: style == .compact ? max(baseHeight / 2, 16) : event.kind == .airPods ? 22 : 40))
+                bottomCornerRadius: style == .compact ? max(baseHeight / 2, 16) : event.kind == .airPods ? AccessoryConnectionLayout.airPodsCornerRadius : 40))
     }
     var body: some View {
         let size = AccessoryConnectionLayout.surface(closed: CGSize(width: closedNotchWidth, height: baseHeight),
@@ -26,7 +29,11 @@ struct AccessoryConnectionActivityView: View {
             if event.kind == .airPods && (style == .standard || isDynamicIslandMode) {
                 VStack(spacing: 0) {
                     if !isDynamicIslandMode { Color.clear.frame(height: baseHeight) }
-                    airPodsCard
+                    if style == .standard {
+                        expandedAirPodsCard
+                    } else {
+                        compactAirPodsCard
+                    }
                 }
             } else if style == .compact {
                 HStack(spacing: 0) {
@@ -38,14 +45,14 @@ struct AccessoryConnectionActivityView: View {
                     .foregroundStyle(.white)
                     .padding(.trailing, AccessoryConnectionLayout.cameraClearance)
                     .frame(width: AccessoryConnectionLayout.wingWidth, alignment: .leading)
-                    Color.clear.frame(width: closedNotchWidth)
+                    if !isDynamicIslandMode { Color.clear.frame(width: closedNotchWidth) }
                     Group {
-                        if !event.connected {
+                        if !event.connected && event.left == nil && event.right == nil && event.main == nil {
                             Text("AirPods").font(.system(size: 12, weight: .semibold, design: .rounded))
-                        } else if event.left != nil || event.right != nil {
+                        } else if event.kind == .airPods && event.showsEarbudSlots {
                             VStack(alignment: .trailing, spacing: 1) {
-                                if let left = event.left { Text("L  \(left)%") }
-                                if let right = event.right { Text("R  \(right)%") }
+                                Text("L  " + (event.left.map { "\($0)%" } ?? event.missingLevelText))
+                                Text("R  " + (event.right.map { "\($0)%" } ?? event.missingLevelText))
                             }
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
                         } else if let main = event.main {
@@ -58,17 +65,18 @@ struct AccessoryConnectionActivityView: View {
                                     Text("\(main)%").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                                 }
                             }
-                        } else { Text("—").font(.system(size: 12)) }
+                        } else { Text(isDynamicIslandMode ? event.missingLevelText : "—").font(.system(size: 12)) }
                     }
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.leading, AccessoryConnectionLayout.cameraClearance)
                     .frame(width: AccessoryConnectionLayout.wingWidth, alignment: .trailing)
                 }
-                .padding(.horizontal, AccessoryConnectionLayout.outerPadding)
-                .frame(height: baseHeight)
+                .padding(.horizontal, isDynamicIslandMode ? AccessoryConnectionLayout.islandMouseOuterPadding
+                    : AccessoryConnectionLayout.outerPadding)
+                .frame(height: size.height)
             } else {
                 VStack(spacing: 0) {
-                    Color.clear.frame(height: baseHeight)
+                    if !isDynamicIslandMode { Color.clear.frame(height: baseHeight) }
                     HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(event.status).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(tint)
@@ -86,7 +94,9 @@ struct AccessoryConnectionActivityView: View {
                         } else {
                             connectionArtwork(size: 32).frame(width: 36).fixedSize()
                         }
-                    }.padding(.horizontal, 32).frame(height: 88)
+                    }
+                    .padding(.horizontal, isDynamicIslandMode ? 20 : 32)
+                    .frame(height: isDynamicIslandMode ? size.height : 88)
                 }
             }
         }
@@ -96,56 +106,81 @@ struct AccessoryConnectionActivityView: View {
         .accessibilityLabel("\(event.name), \(event.status), \(event.detail)")
     }
 
-    private var airPodsCard: some View {
-        HStack(spacing: 8) {
+    private var expandedAirPodsCard: some View {
+        HStack(spacing: 9) {
             Image(systemName: event.symbol)
-                .font(.system(size: style == .compact ? 14 : 18, weight: .medium))
+                .font(.system(size: 15, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
-                .frame(width: style == .compact ? 20 : 28, height: 26)
-            VStack(alignment: .leading, spacing: 2) {
-                if style == .standard {
-                    Text(verbatim: event.name).font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1).truncationMode(.tail)
+                .frame(width: 30, height: 30)
+                .background(OrbitNotchPalette.well, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(tint).frame(width: 2, height: 13)
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                Text(event.status).font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(tint)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: event.name)
+                    .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 5) {
+                    Circle().fill(tint).frame(width: 4, height: 4)
+                    Text(event.status)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(OrbitNotchPalette.quietInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 2)
+                    airPodsLevels
+                        .transaction { $0.animation = nil }
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            airPodsCharge
-                // Hold the same space while the left/right values arrive.
-                .frame(width: 104, alignment: .trailing)
+        }
+        .padding(.horizontal, isDynamicIslandMode ? 18 : 24)
+        .frame(height: AccessoryConnectionLayout.airPodsDetailHeight)
+    }
+
+    private var compactAirPodsCard: some View {
+        HStack(spacing: 5) {
+            Image(systemName: event.symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 20, height: 26)
+            Text(event.status).font(.system(size: 10, weight: .medium))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            airPodsLevels
+                .fixedSize()
                 .transaction { $0.animation = nil }
         }
-        .padding(.horizontal, style == .standard ? 15 : 10)
-        .frame(height: style == .standard ? AccessoryConnectionLayout.airPodsDetailHeight : nil)
+        .padding(.horizontal, 10)
     }
 
-    private var airPodsCharge: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            if !event.connected && style == .standard && (event.left != nil || event.right != nil || event.main != nil) {
-                Text("Last seen").font(.system(size: 8)).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
-                if event.left != nil || event.right != nil {
-                    chargeChip("L", level: event.left)
-                    chargeChip("R", level: event.right)
-                } else {
-                    chargeChip("Battery", level: event.main)
-                }
+    private var airPodsLevels: some View {
+        HStack(spacing: 4) {
+            if event.showsEarbudSlots {
+                chargeChip("L", level: event.left, width: 43)
+                chargeChip("R", level: event.right, width: 43)
+            } else {
+                chargeChip("Battery", level: event.main, width: 90)
             }
         }
+        .opacity(event.connected ? 1 : 0.65)
     }
 
-    private func chargeChip(_ label: String, level: Int?) -> some View {
+    private func chargeChip(_ label: String, level: Int?, width: CGFloat) -> some View {
         HStack(spacing: 3) {
             Text(label).foregroundStyle(.white.opacity(0.65))
-            Text(level.map { "\($0)%" } ?? "—").monospacedDigit().foregroundStyle(.white)
+            Text(level.map { "\($0)%" } ?? event.missingLevelText).monospacedDigit().foregroundStyle(.white)
         }
         .font(.system(size: 10, weight: .medium))
         .fixedSize()
-        .padding(.horizontal, 5).padding(.vertical, 3)
-        .background(.white.opacity(0.10), in: Capsule())
+        .frame(width: width, height: 16)
+        .background(tint.opacity(event.connected && level != nil ? 0.13 : 0.08), in: Capsule())
     }
     @ViewBuilder
     private func connectionArtwork(size: CGFloat) -> some View {

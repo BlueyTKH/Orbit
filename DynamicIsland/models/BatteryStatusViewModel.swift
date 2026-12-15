@@ -49,7 +49,12 @@ enum BatteryPreviewLayout {
 /// The card, SwiftUI canvas and AppKit window must reserve the same surface.
 /// Keeping separate widths clipped the rounded ends of real full/low alerts.
 enum BatteryTemporaryHUDLayout {
-    static func surface(kind: BatteryTemporaryHUDKind, style: BatteryNotificationStyle, closed: CGSize) -> CGSize {
+    static func surface(kind: BatteryTemporaryHUDKind, style: BatteryNotificationStyle, closed: CGSize,
+                        island: Bool = false) -> CGSize {
+        if island {
+            return style == .compact ? CGSize(width: 180, height: max(30, closed.height))
+                : CGSize(width: 256, height: 74)
+        }
         switch (kind, style) {
         case (_, .compact):
             return CGSize(width: closed.width + 180, height: closed.height)
@@ -59,6 +64,42 @@ enum BatteryTemporaryHUDLayout {
             return CGSize(width: closed.width + 140, height: closed.height + 70)
         case (.charging, .standard), (.lowPowerEnabled, .standard), (.lowPowerDisabled, .standard), (.unplugged, .standard):
             return CGSize(width: closed.width + 190, height: closed.height + 70)
+        }
+    }
+}
+
+enum BatteryHUDContent: Equatable {
+    case accessory(AccessoryConnectionEvent)
+    case airPodsWarning(AirPodsBatteryReading)
+    case macPower(kind: BatteryTemporaryHUDKind, level: Int, lowPowerMode: Bool, critical: Bool)
+}
+
+struct BatteryHUDPresentation: Equatable {
+    let content: BatteryHUDContent
+    let style: BatteryNotificationStyle
+
+    init(kind: BatteryTemporaryHUDKind, style: BatteryNotificationStyle,
+         accessory: AccessoryConnectionEvent?, airPodsWarning: AirPodsBatteryReading?,
+         level: Int, levelOverride: Int?, lowPowerMode: Bool, lowPowerOverride: Bool?, critical: Bool) {
+        self.style = style
+        if let accessory {
+            content = .accessory(accessory)
+        } else if let airPodsWarning {
+            content = .airPodsWarning(airPodsWarning)
+        } else {
+            content = .macPower(kind: kind, level: min(max(levelOverride ?? level, 0), 100),
+                lowPowerMode: lowPowerOverride ?? lowPowerMode, critical: critical)
+        }
+    }
+
+    func surface(closed: CGSize, island: Bool) -> CGSize {
+        switch content {
+        case .accessory(let event):
+            return AccessoryConnectionLayout.surface(closed: closed, style: style, kind: event.kind, island: island)
+        case .airPodsWarning:
+            return AirPodsBatteryWarningLayout.surface(closed: closed, style: style, island: island)
+        case .macPower(let kind, _, _, _):
+            return BatteryTemporaryHUDLayout.surface(kind: kind, style: style, closed: closed, island: island)
         }
     }
 }
@@ -123,6 +164,16 @@ class BatteryStatusViewModel: ObservableObject {
     private var managerBatteryId: Int?
 
     static let shared = BatteryStatusViewModel()
+
+    func hudPresentation(lowStyle: BatteryNotificationStyle, fullStyle: BatteryNotificationStyle) -> BatteryHUDPresentation? {
+        guard let kind = activeTemporaryHUDKind else { return nil }
+        let style = BatteryTemporaryHUDPresentation.style(for: kind, lowWarningOverride: activeTemporaryHUDStyleOverride,
+            lowDefault: lowStyle, fullDefault: fullStyle)
+        return BatteryHUDPresentation(kind: kind, style: style, accessory: activeAccessoryConnection,
+            airPodsWarning: activeAirPodsBatteryWarning, level: Int(levelBattery.rounded()),
+            levelOverride: activeTemporaryHUDLevelOverride, lowPowerMode: isInLowPowerMode,
+            lowPowerOverride: activeTemporaryHUDLowPowerModeOverride, critical: activeTemporaryHUDIsCritical)
+    }
 
     /// Initializes the view model with a given BoringViewModel instance
     /// - Parameter vm: The BoringViewModel instance

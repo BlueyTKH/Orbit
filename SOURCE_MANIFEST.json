@@ -11,18 +11,18 @@
   },
   {
     "path": ".github/workflows/ci.yml",
-    "bytes": 1515,
-    "sha256": "ef2c3e71e6892c4c5bc4654c875f9d5852a29cdd340dad06e3859589fe5e539c"
+    "bytes": 1961,
+    "sha256": "ae80fa6c65a1d05375db41274342e99901e8d11d309c54b3c224af3e374051c8"
   },
   {
     "path": ".gitignore",
-    "bytes": 1999,
-    "sha256": "c6a62d500b5a53bc748e1f4ed86b0d3ed832f55050367dd7a603dc54c6dc8d32"
+    "bytes": 2118,
+    "sha256": "b551d2ff5b8cab72a279ea4b94c5520f3e6a334024eb103a4e553c7d35bee031"
   },
   {
     "path": "CHANGELOG.md",
-    "bytes": 712,
-    "sha256": "00c8ef93aaaadb9fe248929c213d38a8e016450d9d0740ad770e38ac5b22a83c"
+    "bytes": 1514,
+    "sha256": "4cd5105ae63304089bcb1d95353a45301cbbc9e3b78e91750476d5e29bc52398"
   },
   {
     "path": "CODE_OF_CONDUCT.md",
@@ -31,8 +31,8 @@
   },
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 3497,
-    "sha256": "26030e57c51d177047d4135ac6698b22db55af89ac2f79858e90ec2c48c55d15"
+    "bytes": 3576,
+    "sha256": "8bbfea49787fe6557c216334e49fb5e35d6b74a17e482422d8701e1df44d07e5"
   },
   {
     "path": "COPYRIGHT_ASSETS",
@@ -361,8 +361,8 @@
   },
   {
     "path": "DynamicIsland/ContentView.swift",
-    "bytes": 162480,
-    "sha256": "2ac95e6ae69facb0523713268a0f17d4aa8d7a0a09e5d27b20aed7f6dfe3a70b"
+    "bytes": 161018,
+    "sha256": "1b0581cbdc30bd23ad95ce77befe1d307cc04adc20dc7de94144234b254417cf"
   },
   {
     "path": "DynamicIsland/DynamicIsland-Bridging-Header.h",
@@ -376,23 +376,23 @@
   },
   {
     "path": "DynamicIsland/DynamicIslandApp.swift",
-    "bytes": 80948,
-    "sha256": "994018fa9552a75dcc6a9204b485e64cfdae5a8bb80727ca503bae111b59ca90"
+    "bytes": 82319,
+    "sha256": "a2569f5fd22ef1fd1b10f5bdf1dbb60a529a2811c2972b6f3f855836e4bc0865"
   },
   {
     "path": "DynamicIsland/DynamicIslandViewCoordinator.swift",
-    "bytes": 13735,
-    "sha256": "ef125e0528c28eeb02df515e35468dc454609484efcb0be44d8d7d6caaba636e"
+    "bytes": 13897,
+    "sha256": "8bdc19aef2b0db90a8415cbf825911faa1ebb5aee3dd0ce7310f0cc15f033496"
   },
   {
     "path": "DynamicIsland/Info.plist",
-    "bytes": 1273,
-    "sha256": "4808990c2dbdb8c548334c151d7534acc51d9851c4e9604f3e2bde5f8d812bd4"
+    "bytes": 1508,
+    "sha256": "2f051d6f824428a6263f6647ac47c4bf3bad40a7778f6b0474d6ae6bd4b9f3a0"
   },
   {
     "path": "DynamicIsland/Localizable.xcstrings",
-    "bytes": 2374726,
-    "sha256": "b31e82f22d0a7a907e21601e22b27fdd81f2aa1bb0ff858a19968294775ef784"
+    "bytes": 2370221,
+    "sha256": "515c3fcfaa46d4996f62bd3e71f27362fc84f9034a9c5f328475c70ad9819973"
   },
   {
     "path": "DynamicIsland/MediaControllers/AmazonMusicController.swift",
@@ -475,6 +475,11 @@
     "sha256": "ea90c08e5e2b5e682422065d839a0a4eac33b45ee44204699c60d1284c0e8b5a"
   },
   {
+    "path": "DynamicIsland/Sparkle-LICENSE.txt",
+    "bytes": 6154,
+    "sha256": "389a4e4e9a32f059775b13a06e25a591445ba229d2838d26dd3e7c0c45127cfe"
+  },
+  {
     "path": "DynamicIsland/animations/HelloAnimation.swift",
     "bytes": 7806,
     "sha256": "14345f430f645702a29e7fe2804f49bed65d75f1508ed6d4103121c0c6a242b2"
@@ -551,8 +556,8 @@
   },
   {
     "path": "DynamicIsland/components/Calendar/DynamicIslandCalendar.swift",
-    "bytes": 59868,
-    "sha256": "1d385e8d7a403f3128ecfdcdc53dc0e52d6696abf19cecffa55cd8b2ff6c398d"
+    "bytes": 62798,
+    "sha256": "bdcf2276406ddd981f8ee3d3d94278aa5fcf9e0a6d86427909da3187e1bd82ea"
   },
   {
     "path": "DynamicIsland/components/Calendar/ReminderLiveActivity.swift",
@@ -601,13 +606,13 @@
   },
   {
     "path": "DynamicIsland/components/DynamicIslandSystemTiles.swift",
-    "bytes": 3646,
-    "sha256": "16d328ec407da824ded76ef0f948d007da64c58a24aa976635f270fe5f7884de"
+    "bytes": 3823,
+    "sha256": "aeaa59fd10db29f4a151aea3ccd0989161562713a65fe002d9e343d45c3df80b"
   },
   {
     "path": "DynamicIsland/components/EmptyState.swift",
-    "bytes": 1460,
-    "sha256": "ae9dba6ccc5488f52ab6138ba2fc299b124b2730098a1fa50c296b3e32ade6a1"
+    "bytes": 1598,
+    "sha256": "364dc1281026cecc20965d761e1d63a880ebdac60e229073abde7f32e13709e1"
   },
   {
     "path": "DynamicIsland/components/Focus/DoNotDisturbLiveActivity.swift",
@@ -626,8 +631,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/AccessoryConnectionActivityView.swift",
-    "bytes": 11900,
-    "sha256": "c9e33d339111ea467613c73698d7e5e276714fafec38a3993c4b7801134d61ff"
+    "bytes": 13571,
+    "sha256": "e38a8804e5e17d9d5a1d933ba5e3f8658f71f1c7a4e0b0acf2ba528e93b51901"
   },
   {
     "path": "DynamicIsland/components/Live activities/DesktopSwitchLiveActivity.swift",
@@ -641,8 +646,8 @@
   },
   {
     "path": "DynamicIsland/components/Live activities/DynamicIslandBattery.swift",
-    "bytes": 46627,
-    "sha256": "dab5e75aa94f21debfb89eb2512661b8b1c209c5b7808e7933900b14c6649d80"
+    "bytes": 48862,
+    "sha256": "5c6061a9b0c37314418a2d06ebd72a6d67784502e2b4d3681d12d61789c89e6f"
   },
   {
     "path": "DynamicIsland/components/Live activities/InlineHUD.swift",
@@ -696,8 +701,8 @@
   },
   {
     "path": "DynamicIsland/components/LockScreen/LockScreenMusicPanel.swift",
-    "bytes": 82486,
-    "sha256": "a52f72396270ad963866886e12ceba384ee92148dcc2c59d0024d764dd2a3ebb"
+    "bytes": 76718,
+    "sha256": "ca2f4f3d7fdb2f9c41cffded1b9ac50c9ae61bb5a04eb6586c26e69f6299e173"
   },
   {
     "path": "DynamicIsland/components/LockScreen/LockScreenReminderWidget.swift",
@@ -706,8 +711,8 @@
   },
   {
     "path": "DynamicIsland/components/LockScreen/LockScreenTimerWidget.swift",
-    "bytes": 11126,
-    "sha256": "a32259bb68c7714111292f3506cc61755b39b0c73ab001f24d44a788c83961f5"
+    "bytes": 10800,
+    "sha256": "41ac1567342070eca74bf47a62f44b214648862e3e1a3c634d13c3748b595b31"
   },
   {
     "path": "DynamicIsland/components/LockScreen/LockScreenWeatherWidget.swift",
@@ -781,13 +786,13 @@
   },
   {
     "path": "DynamicIsland/components/Notch/DynamicIslandExtrasMenu.swift",
-    "bytes": 3400,
-    "sha256": "3697e450a69940d8ba2596f8b9f3cf43805df166a58471ab3b19ae27a9bc157c"
+    "bytes": 3146,
+    "sha256": "38c88a4faa953b33021bce3907509506194ae17fc1ce7c6985621621647601eb"
   },
   {
     "path": "DynamicIsland/components/Notch/DynamicIslandHeader.swift",
-    "bytes": 26707,
-    "sha256": "e65e3cf6defef38fdaa1a5a67f42ff84d468d01345fd8fef174e841d18bf51d3"
+    "bytes": 28012,
+    "sha256": "6baca4a922876490d7d6c6d0d40ef6c55e1d9d03f54a2144ef8d124e073aee34"
   },
   {
     "path": "DynamicIsland/components/Notch/DynamicIslandPillShape.swift",
@@ -806,28 +811,28 @@
   },
   {
     "path": "DynamicIsland/components/Notch/NotchBriefingView.swift",
-    "bytes": 11962,
-    "sha256": "b77830c9f15c1daba5d2bc8893633a18a044733759c9a3b76983af55d1dad3f3"
+    "bytes": 13256,
+    "sha256": "81c34ad28494e78b0cce49956c34c66e2315932f5ee41ec0de8c150f4cb3e4ce"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchClipboardView.swift",
-    "bytes": 13345,
-    "sha256": "06d1491cf394c00c1af59d31944fc59da04b14fdadee86cfc67ea3167f726453"
+    "bytes": 13777,
+    "sha256": "e8d0975d1abf9a7a221b47dd7e9262f1e83444c6ea6ec3bece72b0b2aaf34dd8"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchHomeView.swift",
-    "bytes": 62593,
-    "sha256": "0e6f25b0e4dad99ba3ba63fc448364e4918859be6c57a7f95f2202543cd2682c"
+    "bytes": 66971,
+    "sha256": "cefe8ee4e7777be49fa9dd010572d3f0538a12b73efeb348f08bdd643875eaf4"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchLLMUsageView.swift",
-    "bytes": 15566,
-    "sha256": "269cbb4b8870694dee9f06ee742358b1fa039639ef21e827f7ac0eebee35a38e"
+    "bytes": 15749,
+    "sha256": "52bad5f79ebb2b533d7c479884b56458b541b3401648fd20faccb05149579874"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchNotesView.swift",
-    "bytes": 44190,
-    "sha256": "cc30478f515ab9d730f353c98d98db1f600b908b5f6ccb2568b2b32744989e0f"
+    "bytes": 44302,
+    "sha256": "3fda4b6e911346cbb740157b7756f0b3633cbe5e5e27ea0ffaea015c67d2cbe7"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchShape.swift",
@@ -841,13 +846,28 @@
   },
   {
     "path": "DynamicIsland/components/Notch/NotchStatsView.swift",
-    "bytes": 29900,
-    "sha256": "ec161195386dc72782aaa9315520d3e5d1d8e92f08970441cae808cc687e01ff"
+    "bytes": 5532,
+    "sha256": "25690c3d56b23b8c38984b1e8c52d00a71c860964785901423a80e2cd7455b28"
   },
   {
     "path": "DynamicIsland/components/Notch/NotchTimerView.swift",
-    "bytes": 26149,
-    "sha256": "59b5eda4e939331b38e5ced938f1b7fd54ff52833a63a84d427f0c075f957be9"
+    "bytes": 9157,
+    "sha256": "4be8849ecf6b05db5b5452cdb1e0a0854fc3b79ba4310d5e96a37ea41e3090d3"
+  },
+  {
+    "path": "DynamicIsland/components/Notch/OrbitClockPanels.swift",
+    "bytes": 11797,
+    "sha256": "f48e05f67234b19a25680086a88b49844bab43e0b0a3e4920d63618029aa1c7e"
+  },
+  {
+    "path": "DynamicIsland/components/Notch/OrbitNotchPalette.swift",
+    "bytes": 1845,
+    "sha256": "699d6f9cbe225c36c22f6a753c4746d19d7ebffdd39ce6623b0195438364733a"
+  },
+  {
+    "path": "DynamicIsland/components/Notch/OrbitStatsPanel.swift",
+    "bytes": 12230,
+    "sha256": "f167730a5d08a690478d99e08bb6137246a7c71eefbf25380a0786c42884a860"
   },
   {
     "path": "DynamicIsland/components/OSD/CircularHUDView.swift",
@@ -876,8 +896,8 @@
   },
   {
     "path": "DynamicIsland/components/Onboarding/OnboardingFinishView.swift",
-    "bytes": 2969,
-    "sha256": "f410510894ab1a5a348a889abd79b3de8dae0cb91e2a75d45d6acc104664073f"
+    "bytes": 2977,
+    "sha256": "f25e51e0c2aa63408b872df219d371a41f40eafba4b2ee4bdc855880a516b70b"
   },
   {
     "path": "DynamicIsland/components/Onboarding/OnboardingView.swift",
@@ -886,18 +906,18 @@
   },
   {
     "path": "DynamicIsland/components/Onboarding/PermissionsRequestView.swift",
-    "bytes": 2541,
-    "sha256": "5c34ba4b2ba296bee7df3ef167dc80e90c8704af8a0898efc192b819099b2f41"
+    "bytes": 2745,
+    "sha256": "21bcb348b8b7cdad8ef6b8f8195647cae138946c42d63958d7f0d672e0834af6"
   },
   {
     "path": "DynamicIsland/components/Onboarding/ProOnboarding.swift",
-    "bytes": 5030,
-    "sha256": "b7163575c74a9c76af50ae92562532e600b94bf3d47a2f60c438e6070c9d5830"
+    "bytes": 1731,
+    "sha256": "6f671cdecea2815a7435ff4eb694c7eb81aa2ab4ac73b21fea828a7ba743ce9a"
   },
   {
     "path": "DynamicIsland/components/Onboarding/ProfileSelectionView.swift",
-    "bytes": 10245,
-    "sha256": "7c3f3a5fcf97f3687d7c2b1284948a7a8c22cac3ffa5c55039c9ffd6bc1af0cd"
+    "bytes": 10067,
+    "sha256": "48456619439d527b537c165d131ad506cb5e72b7cec13fb8e339199ff6c427a2"
   },
   {
     "path": "DynamicIsland/components/Onboarding/SparkleView.swift",
@@ -906,8 +926,8 @@
   },
   {
     "path": "DynamicIsland/components/Onboarding/WelcomeView.swift",
-    "bytes": 4498,
-    "sha256": "fa3a24f6a396d711da22a9ccff287d10baf07f5de68f6c0fc584bc3f583206e5"
+    "bytes": 3117,
+    "sha256": "98f9beed794bae07b9ca8e3ea4561f192ed7511bc315f834d2237fbc9eaccbfc"
   },
   {
     "path": "DynamicIsland/components/Privacy/PrivacyLiveActivity.swift",
@@ -931,13 +951,13 @@
   },
   {
     "path": "DynamicIsland/components/Settings/AccessoryConnectionSettings.swift",
-    "bytes": 3643,
-    "sha256": "aa4cb680d7c2cab54b5f22f313b8cb5d9d0d5a359b812ece2b60a479575c6079"
+    "bytes": 3714,
+    "sha256": "641571f10937fbbf207e20ad896cd7d07a636a41e61d8ea9ae6fe2548948ba96"
   },
   {
     "path": "DynamicIsland/components/Settings/AirPodsBatteryWarningSettings.swift",
-    "bytes": 5453,
-    "sha256": "77ad9cc1c1c8198d7219cf14614991ace11573a02d99791c96e208f71ec0de72"
+    "bytes": 5618,
+    "sha256": "903995ca714601b5efec5723620754d6246c711a257559f72ac1b50027342b73"
   },
   {
     "path": "DynamicIsland/components/Settings/AnimationEditorView.swift",
@@ -985,19 +1005,24 @@
     "sha256": "0e6b44cc2c4e4c53c63b47bf868cebf48a5636df93f884c30d695267244c0091"
   },
   {
+    "path": "DynamicIsland/components/Settings/OrbitSettingsPresentation.swift",
+    "bytes": 4136,
+    "sha256": "c4a6ee3873fc4414eb4d5daad2a5137c6c4356ca33471867b4c31135444af553"
+  },
+  {
     "path": "DynamicIsland/components/Settings/OrbitWidgetsSettings.swift",
-    "bytes": 9257,
-    "sha256": "f200d14e16f62ecd3264a692b18fa4b0efba787704f7f3c9da2e3e357c7f8226"
+    "bytes": 9263,
+    "sha256": "94136a45893ad635afb21c2d2a58b3ff0db4098887d6800a64687d18473d6ec4"
   },
   {
     "path": "DynamicIsland/components/Settings/SettingsView.swift",
-    "bytes": 409281,
-    "sha256": "9c4faa2b811bee293c784e38a6727b43352a520ad28ae12e6e27154be29b77bd"
+    "bytes": 390775,
+    "sha256": "c9301d200d335c0c1fa0f1837c9de58bcc9583e5a5aaaad5259205a68ede0042"
   },
   {
     "path": "DynamicIsland/components/Settings/SettingsWindowController.swift",
-    "bytes": 5790,
-    "sha256": "d24a82b88568830a2b0b57cbd158fe558d821bcbea5a4776696e8325d7c66173"
+    "bytes": 6556,
+    "sha256": "ed9216dde87b3c32185c260f7853c864c44bec7d0fc55a606f16d3ea8bac5795"
   },
   {
     "path": "DynamicIsland/components/Settings/SpotifyAuthSettingsSection.swift",
@@ -1021,8 +1046,8 @@
   },
   {
     "path": "DynamicIsland/components/Shelf/AirDropView.swift",
-    "bytes": 8409,
-    "sha256": "2dd48eeb1346899c12f93095d7b4ac330e6976b8b52c4c9f4c3f89d79a5d650d"
+    "bytes": 9275,
+    "sha256": "8e572e2fd5bbd91fcac9faad68528db108599b286d944671b63ac9fb39a3e135"
   },
   {
     "path": "DynamicIsland/components/Shelf/DragDropView.swift",
@@ -1151,13 +1176,18 @@
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/FileShareView.swift",
-    "bytes": 15142,
-    "sha256": "adb4e49ae9247b990c12699ad36433cd52e426a697427d342c1f8c14fc788a7a"
+    "bytes": 15494,
+    "sha256": "c9ff3fcee2c6dc92492fdee6cc6979682673cf33154580d1b12ebf90b551df77"
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/LocalSendLiveActivity.swift",
     "bytes": 6153,
     "sha256": "d390214416b0c83ad9f1720df636f60a7a1749f08e2806651b8f4b67f705b412"
+  },
+  {
+    "path": "DynamicIsland/components/Shelf/Views/OrbitShelfPresentation.swift",
+    "bytes": 1482,
+    "sha256": "cc5838855f02951c558c34678d0ba59a6cbe4b6fced559c6fb2c1962f28b7bba"
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/ShelfInlineLiveActivity.swift",
@@ -1166,8 +1196,8 @@
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/ShelfItemView.swift",
-    "bytes": 21567,
-    "sha256": "b312b4e71bfbb8895aee2cfa35de34c0abdca289305e00926bc67e9427d51502"
+    "bytes": 22043,
+    "sha256": "3a06b2d92dbb824636ba182dc077b3e3300564a1e730c06e0a19bd9e996fb5a2"
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/ShelfMarqueeSelectionView.swift",
@@ -1176,13 +1206,13 @@
   },
   {
     "path": "DynamicIsland/components/Shelf/Views/ShelfView.swift",
-    "bytes": 8122,
-    "sha256": "74b158c59c97c3da6e02bcbf9a59e5569caa92bfc9050db0dd52072d3deab071"
+    "bytes": 10140,
+    "sha256": "f28008fc2d9a3efd9bb1ff01037c9ac0a299b4b717c811cfa008c7d714441ed6"
   },
   {
     "path": "DynamicIsland/components/Stats/BatteryHistoryWindow.swift",
-    "bytes": 8537,
-    "sha256": "b1af81cf97f7ed40bf37eedccc7ee636afb280af9ccc3f7251feb75e2afc31c1"
+    "bytes": 12291,
+    "sha256": "8e9ede372e519f7f9879a70887b6bff4b6c7137948f0f360ff9aff3ccefece5f"
   },
   {
     "path": "DynamicIsland/components/Stats/BatteryMenuDashboard.swift",
@@ -1191,13 +1221,13 @@
   },
   {
     "path": "DynamicIsland/components/Stats/CPUStatsDetailView.swift",
-    "bytes": 2612,
-    "sha256": "221ad6c30055f9f270b02832f90dd39f7d89b97b589643a8d4896ab9760ecd66"
+    "bytes": 2503,
+    "sha256": "be50abd236aed1abb94c3e191c4658f635d80977e6b41984afb94512b0f56236"
   },
   {
     "path": "DynamicIsland/components/Stats/CPUStatsSharedViews.swift",
-    "bytes": 19232,
-    "sha256": "c9950bde4741d7352f4ea65d0c8bc84b5e1c487679dc69b99e785e864664aa36"
+    "bytes": 13030,
+    "sha256": "1f8c4296eb88cccba568242f12f41962495bda67d83bc12dcd035e4daaf18443"
   },
   {
     "path": "DynamicIsland/components/Stats/CircularGaugeView.swift",
@@ -1211,8 +1241,8 @@
   },
   {
     "path": "DynamicIsland/components/Stats/DiskStatsDetailView.swift",
-    "bytes": 8745,
-    "sha256": "1dbbba56d33f91901f6dd32af9fe9a786d158963560d762bb067665ea02be19a"
+    "bytes": 7760,
+    "sha256": "ea9c9022e08097cc3c64ad05e38bf9c903746e330378250a649e893055c17125"
   },
   {
     "path": "DynamicIsland/components/Stats/DualTimelineGraph.swift",
@@ -1221,18 +1251,18 @@
   },
   {
     "path": "DynamicIsland/components/Stats/GPUStatsDetailView.swift",
-    "bytes": 12376,
-    "sha256": "5f2d6b763966cfc494d34202fec6b2d4a9f0151b635ea7cfa40f7f229d2e59f5"
+    "bytes": 8663,
+    "sha256": "31b157ae7522a014d1725969f69d6bbf947e52abd895ff643b9abcd34f8eab86"
   },
   {
     "path": "DynamicIsland/components/Stats/MemoryStatsDetailView.swift",
-    "bytes": 9939,
-    "sha256": "aeccc782459f94dcb23b7896a73c2c59cc5c642f7a7f498d4772335fa686f9e8"
+    "bytes": 8103,
+    "sha256": "a1d939053e709c30c21031258802fe2d7fed6f88b99e75c981be436b5e8eba69"
   },
   {
     "path": "DynamicIsland/components/Stats/NetworkStatsDetailView.swift",
-    "bytes": 10579,
-    "sha256": "fb891800aba0768500d1173886dc4c3799f6913d888a33df93e289f4684a2eb6"
+    "bytes": 9573,
+    "sha256": "6c9aa868ce46e4ce3fc0d11d742e0c0499449cb1d7741df972dc3c777e6061b8"
   },
   {
     "path": "DynamicIsland/components/Stats/ProcessStats.swift",
@@ -1241,8 +1271,8 @@
   },
   {
     "path": "DynamicIsland/components/Stats/RankedProcessPopover.swift",
-    "bytes": 4181,
-    "sha256": "74da1abde081c9fe8abec53d5d0eae65ef0942384f2f1e1d0cf8a8701b1a4ea3"
+    "bytes": 4843,
+    "sha256": "d383a1c859e0bb2c1fa1ba7551418040041c65b41e4037c76214a310ea2af983"
   },
   {
     "path": "DynamicIsland/components/Stats/StatsFormatting.swift",
@@ -1251,13 +1281,13 @@
   },
   {
     "path": "DynamicIsland/components/Tabs/TabButton.swift",
-    "bytes": 1297,
-    "sha256": "922d6e433dbe911497f19f79644a6d63f999fd0eb3d8731901b3358a0dcbeb52"
+    "bytes": 1460,
+    "sha256": "bf0f8b3bd7cac9bb1281f3f4f393745a38b80f821ac27230cd303351f8379e5b"
   },
   {
     "path": "DynamicIsland/components/Tabs/TabSelectionView.swift",
-    "bytes": 5113,
-    "sha256": "d136a9cba05f6c3c50426eebc7798a9ffa48336a2ec6b8d71b2f0ea33d02ef6e"
+    "bytes": 5531,
+    "sha256": "751f56ed245c3dc2a19904b17611e7fbb771db6e107523b323a71782c0d30d9b"
   },
   {
     "path": "DynamicIsland/components/TestView.swift",
@@ -1266,8 +1296,8 @@
   },
   {
     "path": "DynamicIsland/components/Timer/RulerTimerPicker.swift",
-    "bytes": 12973,
-    "sha256": "d4c6cfc46682d61c58caab5339a39cf2d5777693849b6b7c83198088ad21564b"
+    "bytes": 12228,
+    "sha256": "1dfcc64d4da748179addcf50332468c0319b4df99feba4c8707c26adac7f162c"
   },
   {
     "path": "DynamicIsland/components/Timer/TimerIconAnimation.swift",
@@ -1276,13 +1306,13 @@
   },
   {
     "path": "DynamicIsland/components/Timer/TimerLiveActivity.swift",
-    "bytes": 17647,
-    "sha256": "c7e8f550685c3dea396e29fb6e73c9a6f93f68e787b8468b94d5719f9a843027"
+    "bytes": 18267,
+    "sha256": "878f8a65a87d87bf457a8691c1ff087ed1dd545a6099b98206d15ce08062f3da"
   },
   {
     "path": "DynamicIsland/components/Timer/TimerPopover.swift",
-    "bytes": 14042,
-    "sha256": "65beb35b030451852fcae72dc65c74f1468c94771cf88f96026b0a4f979b180e"
+    "bytes": 14186,
+    "sha256": "9851336e86f64c26a4a780ec3fb88d447fa000fc397493ebe6cb5c22d2d32e73"
   },
   {
     "path": "DynamicIsland/components/Tips/TipStore.swift",
@@ -1321,8 +1351,8 @@
   },
   {
     "path": "DynamicIsland/enums/generic.swift",
-    "bytes": 10459,
-    "sha256": "720b03434a291c7f2c8f615e0651eb1a0d5167342b483552f73bc8764847cfcc"
+    "bytes": 9641,
+    "sha256": "268cd8cff5dff9ffefd9b117c593a41c63789b16b406ddba47172ff00514bf3b"
   },
   {
     "path": "DynamicIsland/extensions/ActionBar.swift",
@@ -1451,8 +1481,8 @@
   },
   {
     "path": "DynamicIsland/helpers/ClosedMusicPairingVisibility.swift",
-    "bytes": 1721,
-    "sha256": "cfc0270295b28e89f8802052e0f40ee67147e09da576666317897ea999d8256b"
+    "bytes": 1793,
+    "sha256": "1f35c08c2d3403e8011872ce7186001ed822d1efc2f46eca71d9b7d8b077f52c"
   },
   {
     "path": "DynamicIsland/helpers/CoreBrightnessDisplayClient.swift",
@@ -1516,13 +1546,13 @@
   },
   {
     "path": "DynamicIsland/managers/AccessoryConnectionManager.swift",
-    "bytes": 18924,
-    "sha256": "2ce73ca742e2bfb87b3659c95d2bf1ef6dcabd479fc598311216298b980ec3c0"
+    "bytes": 19533,
+    "sha256": "0b75e4dd5b809526db35026d3523885a9542a8a20fb314399b65387cfc56b07a"
   },
   {
     "path": "DynamicIsland/managers/AirPodsBatteryWarningManager.swift",
-    "bytes": 27198,
-    "sha256": "4fd8b33b8e1fab876a1f3318f497dd0d6c365b2f2975f2a64ab7b383d439e106"
+    "bytes": 36412,
+    "sha256": "b08f187275f71e0cab0d605bba1a491bb2beafe4273d8d29ab85d7a8116a2fbd"
   },
   {
     "path": "DynamicIsland/managers/AnimatedArtworkManager.swift",
@@ -1551,13 +1581,13 @@
   },
   {
     "path": "DynamicIsland/managers/BatteryHistoryManager.swift",
-    "bytes": 6103,
-    "sha256": "93de06bfb18e845b07214522adffceab35efc40e9906b537a5f62504ebe00bff"
+    "bytes": 6191,
+    "sha256": "282697bbc8357568e05d78cc723b48ca419daa697fa65891ed979eb2df1500ed"
   },
   {
     "path": "DynamicIsland/managers/BatteryMenuBarController.swift",
-    "bytes": 10557,
-    "sha256": "43922149268bd6044f944440980f634339b58bc6f31cd75a99e9fbf9b0ff0fdb"
+    "bytes": 10621,
+    "sha256": "b81b7f1914850dfe1d7b60ca5966ae5443a271051214f7617315c661e9577db8"
   },
   {
     "path": "DynamicIsland/managers/BetterDisplayManager.swift",
@@ -1566,13 +1596,13 @@
   },
   {
     "path": "DynamicIsland/managers/BluetoothAudioManager.swift",
-    "bytes": 115685,
-    "sha256": "4e50d3e20204c2e1d7723e129171dc35978bd637a4a95ce81d2e3d828de1159a"
+    "bytes": 115808,
+    "sha256": "3d5e029bd22c11e329c5cd5d454507a11f47227f7d4be6a4bf685064a7eac187"
   },
   {
     "path": "DynamicIsland/managers/BreakReminderManager.swift",
-    "bytes": 22193,
-    "sha256": "4c390ac80255cc511a96b53064141f39ed4ee500e52f11abe5a9a41756950275"
+    "bytes": 21881,
+    "sha256": "05977615e3ec5664b78ccaaf93e8b5fc83962588c60964676d618f0b74c70950"
   },
   {
     "path": "DynamicIsland/managers/CaffeinateManager.swift",
@@ -1826,8 +1856,8 @@
   },
   {
     "path": "DynamicIsland/managers/MacBatteryManager.swift",
-    "bytes": 9965,
-    "sha256": "cf546330b6ceaab5d7b899760dd282918684d1eef85960790b4cf7fca57a4f82"
+    "bytes": 11133,
+    "sha256": "b417e5957ef7b7966061d86ef9cc3aef7ede0d664a1c2059bc8eedea5b7d85e5"
   },
   {
     "path": "DynamicIsland/managers/MacNativeBatteryAlertManager.swift",
@@ -1881,8 +1911,8 @@
   },
   {
     "path": "DynamicIsland/managers/NotchBriefingManager.swift",
-    "bytes": 10160,
-    "sha256": "6d4270f47776d86bd52e2ed8522fd93217f7b95ac03247ca355731cf7130ed90"
+    "bytes": 11206,
+    "sha256": "9875b049baeec861ebc5c9be6e978f341433c5b2805cdaab9cbfd30b30afad47"
   },
   {
     "path": "DynamicIsland/managers/NotchSpaceManager.swift",
@@ -1891,13 +1921,23 @@
   },
   {
     "path": "DynamicIsland/managers/OrbitBatteryHub.swift",
-    "bytes": 8449,
-    "sha256": "968675d2f76157bfb034fc008f3286bd678ec48947c38d57276bccd152ecfd10"
+    "bytes": 8711,
+    "sha256": "9f225f9612714086921dc944516cda2bf0fdc023813ab4a5fe68137f21733bfa"
+  },
+  {
+    "path": "DynamicIsland/managers/OrbitClock.swift",
+    "bytes": 7220,
+    "sha256": "60e92d378f130f95b991a7b3a2b472c775800297f1da1a3864e47e5062aadbd3"
   },
   {
     "path": "DynamicIsland/managers/OrbitDataMigration.swift",
     "bytes": 5016,
     "sha256": "f4f1dbdee4724926cd391e63fb6640cbcebf5f6d5dd28ba6343b08a4e33afee5"
+  },
+  {
+    "path": "DynamicIsland/managers/OrbitUpdates.swift",
+    "bytes": 1884,
+    "sha256": "c8e2b4499125a913e90527a730592b6e696aa8f5a191f98e1ecf8686c4f1f7d5"
   },
   {
     "path": "DynamicIsland/managers/PerAppVolumeManager.swift",
@@ -2016,8 +2056,8 @@
   },
   {
     "path": "DynamicIsland/managers/TimerManager.swift",
-    "bytes": 13548,
-    "sha256": "e911ff15875249de352c2f5b7a76cedbe2e1b2a38d44156a5d9cee7b5fe31b25"
+    "bytes": 13651,
+    "sha256": "34582a77d9c27b648b0527b36b2486e846510c803e40d09b62932545567c92e3"
   },
   {
     "path": "DynamicIsland/managers/TrustedDeviceBatteryReader.swift",
@@ -2051,23 +2091,23 @@
   },
   {
     "path": "DynamicIsland/models/AccessoryConnectionEvent.swift",
-    "bytes": 8660,
-    "sha256": "bbf2012fe80a1b0a6c9827e46f96c98d25ad436a5815b777083558d5dd3a890b"
+    "bytes": 9255,
+    "sha256": "c4f0d23d693b286286e7ce10d2ac9c94c3379e665c31ae76d4d325b9d1740d46"
   },
   {
     "path": "DynamicIsland/models/AirPodsBatteryWarning.swift",
-    "bytes": 13335,
-    "sha256": "7dda928384a78fc641a57b266f8326343bdc25b23082e892456fa362a4367e8f"
+    "bytes": 15221,
+    "sha256": "399e57f9224fc3e79dea144cde973eaf8c3fc77dfed209c89939da4de229635c"
   },
   {
     "path": "DynamicIsland/models/BatteryMenuSnapshot.swift",
-    "bytes": 6374,
-    "sha256": "98ae5b91e60c30f241399f1d2a9cddb739ad824776a4d3ce349d375855d0a214"
+    "bytes": 6506,
+    "sha256": "2d311454d5a3cd1bc00f463ceb9a7952686706e0124cb886e7774c0b4775cf85"
   },
   {
     "path": "DynamicIsland/models/BatteryStatusViewModel.swift",
-    "bytes": 24786,
-    "sha256": "2b2c6cd21e2593c85266bd62c063ed51ca1b9daca7d239d7387593ffc2844ab4"
+    "bytes": 27335,
+    "sha256": "1f70cfb8d9b000b1a804ceb8d85320b16aea9e825fd91d986ac57d684bbfc22d"
   },
   {
     "path": "DynamicIsland/models/CPUMetrics.swift",
@@ -2081,13 +2121,13 @@
   },
   {
     "path": "DynamicIsland/models/Constants.swift",
-    "bytes": 70987,
-    "sha256": "7c7ad438a10269156ca093fbdd3af9110726a200251d60e3a1af0b39d2ff9065"
+    "bytes": 69854,
+    "sha256": "8e7034c441c333d80be241312046f42302efe5c506497251f4424c41c31d8e62"
   },
   {
     "path": "DynamicIsland/models/DynamicIslandViewModel.swift",
-    "bytes": 18897,
-    "sha256": "e805de70cfc0955d4e873f485250aced0c028516b57f353ffb311f73d409aba8"
+    "bytes": 20404,
+    "sha256": "bf2446c73e332a6c444bdaeb66ba46b3788f507d1fa9332506dfe2c191cce59d"
   },
   {
     "path": "DynamicIsland/models/EventModel.swift",
@@ -2146,13 +2186,13 @@
   },
   {
     "path": "DynamicIsland/sizing/matters.swift",
-    "bytes": 15993,
-    "sha256": "9d4cb4aaf0828e2759604703e86a7197f57910e7e1dbd9e215aaf723e7966593"
+    "bytes": 15383,
+    "sha256": "1029be87d62e11d9589050895ff6be48639adab80575d34ac1d05dd2ada9564a"
   },
   {
     "path": "DynamicIsland/strings/constants.swift",
-    "bytes": 824,
-    "sha256": "f0fc3ad944794e1fa2e83ea754050fa683637fcb7baff540bf175e69ed5e6610"
+    "bytes": 749,
+    "sha256": "b3ece9f4ba29acb9726f65847b47b2b46a22ab9204b1d04ccac6c9a345320429"
   },
   {
     "path": "DynamicIsland/timer.mp3",
@@ -2216,13 +2256,13 @@
   },
   {
     "path": "DynamicIslandTests/BatteryMenuSnapshotTests.swift",
-    "bytes": 24278,
-    "sha256": "7ed1b553a635c30d035da7eb26f905dc0922e8603a914d7ceabf6ff420ba6799"
+    "bytes": 27664,
+    "sha256": "c33efb77f67d0913d7c5ad861621f2abaae5a308878cc8e0a6d63edcddb1788d"
   },
   {
     "path": "DynamicIslandTests/BreakReminderSessionTests.swift",
-    "bytes": 5747,
-    "sha256": "8c865c7b8a0f4c3afed1a89ab49b66f35c18555a54319272b5ecdeb3e084bd26"
+    "bytes": 6854,
+    "sha256": "0db075d83a4c8ca4d10f1733bdb9720692c037dc9aa4bc60f02955e1915144c4"
   },
   {
     "path": "DynamicIslandTests/CaffeinateManagerTests.swift",
@@ -2276,8 +2316,8 @@
   },
   {
     "path": "DynamicIslandTests/MenuBarClearanceTests.swift",
-    "bytes": 91014,
-    "sha256": "fedd17dab13476e310c0ac1dbe70cabe0a01603ae04eea886eca16d8b6052bb6"
+    "bytes": 126666,
+    "sha256": "d0fe6677f249b48255d3ca1cb02edae95ef68f45781c713d11426e45bdbb4dab"
   },
   {
     "path": "DynamicIslandTests/NetEaseLyricsTests.swift",
@@ -2401,13 +2441,13 @@
   },
   {
     "path": "NOTICE",
-    "bytes": 1427,
-    "sha256": "f3032228bdc68e6eb5a6924e0d688a9ece9399d68908ea5d23c48345d2881dc3"
+    "bytes": 1626,
+    "sha256": "f193e325285d87e362d048fe52f9bed2338b63c3c41fa04de6459a7476e5182e"
   },
   {
     "path": "Orbit.xcodeproj/project.pbxproj",
-    "bytes": 67073,
-    "sha256": "37358dba35746820fd6c4d2f6366acefca8381933ca0951e42e241933568ed2f"
+    "bytes": 69244,
+    "sha256": "6ec606c64a63c8d712262f7cf08f8af5a801fceac853068bb6a8ecf2319accb6"
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
@@ -2421,8 +2461,8 @@
   },
   {
     "path": "Orbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
-    "bytes": 3374,
-    "sha256": "b95918e04ae4e750a12b13dd122df6667a696f2729dd5b4468b51edb79e8fa86"
+    "bytes": 3640,
+    "sha256": "4d7fb5595ff7d9c812a0046f330b9d68b50a42bafd0feb63fe88eba208862418"
   },
   {
     "path": "Orbit.xcodeproj/xcshareddata/xcschemes/Orbit.xcscheme",
@@ -2431,8 +2471,8 @@
   },
   {
     "path": "OrbitShared/OrbitBatterySnapshot.swift",
-    "bytes": 14492,
-    "sha256": "031506187a98dace99daee9b8265ab8084e1bb021446647a41a439395b67d04d"
+    "bytes": 16796,
+    "sha256": "3bb6b48ccf17965c26f9762e263b67f4ba844610249ebc354eb9d345621a295c"
   },
   {
     "path": "OrbitWidgets/Info.plist",
@@ -2461,23 +2501,23 @@
   },
   {
     "path": "README.md",
-    "bytes": 5675,
-    "sha256": "efe101ceb17630b9dba1034670080f5f7f64ac95f3ff646f4eecf5a36f94019b"
+    "bytes": 6695,
+    "sha256": "b97b5b21ab832401d884993f1ffe148097ed244143518a28b1bb86972695625b"
   },
   {
     "path": "RELEASE_NOTES.md",
-    "bytes": 699,
-    "sha256": "82109d280fc4815d462e31e9e524d1cf4958a9b1e3e2e19144381913aa0f9252"
+    "bytes": 1501,
+    "sha256": "8e929f72e0e25bc2bf4f025ae57614e77d8d13cdd1589739fde4c9fbede7e143"
   },
   {
     "path": "TRADEMARKS",
-    "bytes": 476,
-    "sha256": "2303638e1072d3af8acb68dee7a18d3bfc76160c242d59f6ac80186928f8139b"
+    "bytes": 597,
+    "sha256": "65071eba78c5068c5f22873c45ded770d180f6705cf1800e41ddb58643d354a7"
   },
   {
     "path": "VERSION",
     "bytes": 7,
-    "sha256": "fe1aee0a7991fb573084f24de096a409887570a83ff7f03b73eb4caffc7ed0b9"
+    "sha256": "4be81e8be837feae319a9f87e070bc2cb4758612bdf878fdb2c05797a816e06d"
   },
   {
     "path": "mediaremote-adapter/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter",
@@ -2501,8 +2541,8 @@
   },
   {
     "path": "scripts/AIRPODS_ARTWORK.md",
-    "bytes": 3597,
-    "sha256": "b5e6f20320d9e4d78b1988f53ae20e8ff46a0f23365a699febe21e623a7e21c0"
+    "bytes": 3510,
+    "sha256": "1661b1447f1e3e7e0c88afa45c2af7bd33f91c812edf4fa22804cc8a74de87c5"
   },
   {
     "path": "scripts/add_to_scheme.rb",
@@ -2555,9 +2595,19 @@
     "sha256": "6b758ebec6adad8477f51f145e3804c421f6a311787115e4c7ed859436127b4c"
   },
   {
+    "path": "scripts/package_apple_silicon_release.sh",
+    "bytes": 2434,
+    "sha256": "0cb19234308faf0f3ceda8892c3ffc46e1c2a0a97624069b198e475164e42ea2"
+  },
+  {
     "path": "scripts/qa/check-island-clipping.swift",
     "bytes": 1222,
     "sha256": "abe66c4e3144cd719a0fb912067cd1c33bfd4e790b7e5e50a9053e42ae25b7cd"
+  },
+  {
+    "path": "scripts/qa/check_apple_silicon_bundle.sh",
+    "bytes": 546,
+    "sha256": "0a36af78713f4f64358f381c8bcccc87f6e5114f20a861c8b3098088fdef83ef"
   },
   {
     "path": "scripts/qa/check_compact_island.py",
@@ -2586,8 +2636,8 @@
   },
   {
     "path": "scripts/sign_local_release.sh",
-    "bytes": 1837,
-    "sha256": "ad5c4171961c83ec11fa804501ee79c41d34cb9cbc4ada226571e984f37bc1b5"
+    "bytes": 2653,
+    "sha256": "4e2ba9d9b3dd9d241f5ad48ace9cf61978bcc84d6b83e7207cd233de20a3c569"
   },
   {
     "path": "scripts/test_claude_keychain.sh",

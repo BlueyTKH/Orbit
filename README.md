@@ -1,17 +1,21 @@
 <p align="center"><img src=".github/assets/orbit-icon.png" width="120" alt="Orbit icon"></p>
 <h1 align="center">Orbit for macOS</h1>
 
-Orbit brings your devices, battery information, media and everyday controls together around the Mac’s notch, menu bar and desktop. Formerly NotchFlow, it retains its existing features and adds native battery widgets and refreshed Settings.
+[![Orbit CI](https://github.com/BlueyTKH/Orbit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BlueyTKH/Orbit/actions/workflows/ci.yml)
 
-## Orbit 3.0 — Public
+Orbit puts music, your schedule and live controls in the Mac notch. On displays without a camera cutout, including Sidecar, the same controls open from a small pill in the menu bar.
 
-- **Battery menu:** coloured percentage icon, charging indicator inside the battery, power input and draw, health, cycles and history.
-- **Native widgets:** rings, list or bars; small through extra large; choose devices per widget, or keep the lowest available battery first. Device palettes, battery-status colours, a single accent or custom colours by displayed position; optional monochrome and list progress bars.
-- **Device batteries:** Mac, connected AirPods earbuds, fresh case readings when macOS provides them, Bluetooth audio, supported mouse/keyboard/trackpad batteries, optional nearby Bluetooth battery-service reads and an optional trusted iPhone/iPad USB/Wi-Fi reader.
-- **Everyday tools:** media controls, timers, break reminders, recording status, Stats, window snapping, clipboard, Shelf, notes, calendar, downloads, shortcuts and existing integrations.
-- **Refreshed Settings:** grouped navigation, distinct page colours, clearer typography, search, and system/light/dark themes.
+**Source version 3.0.23 · Build 1761** · [What changed](RELEASE_NOTES.md) · [Build from source](#build) · [Privacy](PRIVACY.md)
 
-The existing notch opening/closing animations and camera-safe sizing are retained.
+Requires an Apple silicon Mac and macOS 14.6 or later. The bundled Now Playing adapter requires macOS 15 or later. This update is available as source. It does not include a new notarized installer.
+
+## Around the notch
+
+- **Home** pairs playback with Calendar. Start a timer or stopwatch to use the Calendar space for the running clock. Pause or finish it to bring Calendar back.
+- **Timer** includes a countdown, stopwatch and alarm. Alarms wait until your Mac is awake. Choose whether starting a clock returns you to Home in Settings → Timer.
+- **Live activities** show weather reports, morning summaries, recording status, AirPods connections and listening modes.
+- **Batteries** tracks Mac power, connected accessories and individual AirPods. Choose rings, lists or bars for desktop widgets and customise their colours.
+- **Workspace tools** include Shelf, clipboard history, notes, window snapping, break reminders and system stats.
 
 ## Device setup
 
@@ -40,12 +44,20 @@ Unsigned compilation does not provision runnable widgets. For your own signed bu
 
 The local signing script requires a certificate identity argument and preserves the app’s existing permissions. General-download signing/notarization must be completed before presenting a binary as a notarized public installer. Source availability and the in-app Public release label do not imply notarization.
 
+For distribution outside the App Store, `scripts/package_apple_silicon_release.sh` signs the app and disk image with a Developer ID Application identity, submits the image using a Keychain notarization profile, and verifies the stapled ticket.
+
+### In-app updates
+
+Orbit uses [Sparkle](https://sparkle-project.org/documentation/). To enable it in a distribution build, set the Xcode build settings `ORBIT_UPDATE_FEED_URL` to the HTTPS appcast URL and `ORBIT_UPDATE_PUBLIC_KEY` to the EdDSA public key printed by Sparkle's `generate_keys`. Keep the private key in the release signing Keychain. With either setting missing, **Check for Updates…** is disabled.
+
+For each release, increase the build number, sign and notarize the app and DMG, then use Sparkle's [publishing tools](https://sparkle-project.org/documentation/publishing/) to sign the final DMG and generate the appcast. Upload the DMG before updating the feed. Sparkle can prompt users to opt in to automatic checks. Installation is user initiated.
+
 ## Measurement limits
 
 Adapter capacity is separate from measured charging input. Input cadence depends on macOS telemetry; battery draw prefers instantaneous current when available. App energy is partial main-process CPU attribution and excludes display/GPU/helpers. Native Mac/AirPods alert dismissal is a conservative Accessibility-based trial, may depend on alert layout/language and requires real-alert verification. No new temperature or charge-control helper is included.
 
 ## Privacy and attribution
 
-See [Privacy](PRIVACY.md), [GPL licence](LICENSE), [Notice](NOTICE), [Assets copyright](COPYRIGHT_ASSETS) and [Trademarks](TRADEMARKS). Orbit is derived from [Atoll](https://github.com/Ebullioscopic/Atoll) and preserves its contributor and third-party notices. AirPods 4 artwork is credited to Falah3D under CC BY 4.0 in NOTICE. The new Orbit icon is original vector artwork. Juicy informed battery UX research; its source and artwork are not bundled.
+See [Privacy](PRIVACY.md), [GPL licence](LICENSE), [Notice](NOTICE), [Assets copyright](COPYRIGHT_ASSETS) and [Trademarks](TRADEMARKS). The notice includes upstream project credits and third-party licences. AirPods 4 artwork is credited to Falah3D under CC BY 4.0 in NOTICE. The new Orbit icon is original vector artwork. Juicy informed battery UX research; its source and artwork are not bundled.
 
 Private settings, battery history, diagnostic snapshots, signing credentials and local build caches are excluded from the public source export.

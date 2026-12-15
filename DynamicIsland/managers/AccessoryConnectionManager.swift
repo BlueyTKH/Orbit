@@ -147,13 +147,20 @@ final class AccessoryConnectionManager: NSObject, ObservableObject {
         pending.removeAll { $0.event.address == device.address }
         BluetoothAudioManager.shared.refreshConnectedDeviceBatteries()
         connectionTasks[device.address] = Task { [weak self] in
+            async let nativeBanner = AirPodsBatteryWarningManager.shared.observedSmartRoutingConnection(
+                name: device.name, address: device.address
+            )
             try? await Task.sleep(for: .seconds(2.2))
-            guard let self, !Task.isCancelled, self.awake,
+            let nativeBannerWasShown = await nativeBanner
+            guard let self, !Task.isCancelled else { return }
+            defer { self.connectionTasks.removeValue(forKey: device.address) }
+            guard self.awake, Defaults[.showBluetoothDeviceConnections],
                   BluetoothAudioManager.shared.connectedDevices.contains(where: { $0.address == device.address }) else { return }
+            guard !nativeBannerWasShown || !Defaults[.replaceSystemAirPodsBatteryWarnings] else { return }
             self.rememberAirPods()
             let event = self.knownAirPods[device.address] ?? AccessoryConnectionEvent(address: device.address,
                 name: device.name, symbol: device.deviceType.sfSymbol, kind: .airPods, connected: true, artworkModel: self.artworkModel(device))
-            self.enqueue(event); self.connectionTasks.removeValue(forKey: device.address)
+            self.enqueue(event)
         }
     }
     func airPodsDisconnected(_ device: BluetoothAudioDevice) {
@@ -305,6 +312,9 @@ final class AccessoryConnectionManager: NSObject, ObservableObject {
             : event.connected ? Defaults[.airPodsConnectionStyle] : Defaults[.airPodsDisconnectionStyle]
         let duration = event.kind == .mouse ? Defaults[.mouseConnectionDuration] : Defaults[.airPodsConnectionDuration]
         HUDSuppressionCoordinator.shared.suppressVolumeHUD(for: TimeInterval(duration))
+        if event.kind == .airPods && event.connected {
+            AirPodsBatteryWarningManager.shared.replaceBanner(name: event.name, address: event.address)
+        }
         BatteryStatusViewModel.shared.presentAccessoryConnection(event, style: style, duration: duration)
     }
     private func enabled(_ event: AccessoryConnectionEvent) -> Bool {

@@ -79,7 +79,7 @@ struct NotchLLMUsageView: View {
             case .loading:
                 ProgressView().controlSize(.small)
             case .failure(let reason):
-                Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(reason).font(.caption).foregroundStyle(OrbitNotchPalette.quietInk).lineLimit(2)
             case .success(let snap):
                 if provider == .newAPI {
                     newAPISuccess(snap)
@@ -94,7 +94,12 @@ struct NotchLLMUsageView: View {
         // (the intent behind the former fixed card height) without a hard-coded size
         // that either clips content or leaves blank space.
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .background(alignment: .leading) {
+            OrbitNotchPalette.surface
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(OrbitNotchPalette.violet.opacity(0.6)).frame(width: 2)
+                }
+        }
     }
 
     @ViewBuilder

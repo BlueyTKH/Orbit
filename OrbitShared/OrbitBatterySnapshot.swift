@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 struct OrbitBatteryDevice: Codable, Identifiable, Equatable, Sendable {
     var id: String
@@ -11,6 +12,41 @@ struct OrbitBatteryDevice: Codable, Identifiable, Equatable, Sendable {
     var detail: String
     var aliases: [String]? = nil
     var widgetAccent: String? = nil
+    // Battery snapshots already identify split AirPods readings in detail.
+    // Keep the same device IDs and use the side even when the name truncates.
+    var widgetEarbudSide: String? {
+        guard symbol.hasPrefix("airpods"), symbol != "airpodsmax" else { return nil }
+        switch detail {
+        case "Left earbud": return "left"
+        case "Right earbud": return "right"
+        default: return nil
+        }
+    }
+
+    var widgetSymbol: String {
+        guard let side = widgetEarbudSide else {
+            if symbol == "airpods.pro.gen3", !Self.hasSystemSymbol(symbol) { return "airpodspro" }
+            return symbol
+        }
+        switch symbol {
+        case "airpods.pro.gen3":
+            let modelSymbol = "airpods.pro.gen3." + side
+            return Self.hasSystemSymbol(modelSymbol) ? modelSymbol : "airpodpro." + side
+        case "airpods.pro", "airpodspro":
+            return "airpodpro." + side
+        case "airpods.gen4":
+            let modelSymbol = "airpods.gen4." + side
+            return Self.hasSystemSymbol(modelSymbol) ? modelSymbol : "airpod.gen3." + side
+        case "airpods.gen3":
+            return "airpod.gen3." + side
+        default: return "airpod." + side
+        }
+    }
+
+    private static func hasSystemSymbol(_ name: String) -> Bool {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    }
+
     func usableLevel(at date: Date) -> Int? {
         guard connected, date.timeIntervalSince(observedAt) <= 180, date >= observedAt.addingTimeInterval(-5),
               let level, (0...100).contains(level) else { return nil }
@@ -213,13 +249,37 @@ struct OrbitBatteryWidgetView: View {
         .containerBackground(.fill.tertiary, for: .widget)
         .widgetURL(URL(string: "orbit://batteries"))
     }
+    private func deviceIcon(_ device: OrbitBatteryDevice, size: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 2) {
+            Image(systemName: device.widgetSymbol)
+                .font(.system(size: size))
+                .accessibilityHidden(true)
+            if let side = device.widgetEarbudSide {
+                Text(side == "left" ? "L" : "R")
+                    .font(.system(size: max(8, size / 2), weight: .bold, design: .rounded))
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(colour(device))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(widgetIconLabel(for: device))
+    }
+
+    private func widgetIconLabel(for device: OrbitBatteryDevice) -> String {
+        switch device.widgetEarbudSide {
+        case "left": return String(localized: "Left earbud")
+        case "right": return String(localized: "Right earbud")
+        default: return ""
+        }
+    }
+
     private func ring(_ device: OrbitBatteryDevice) -> some View {
         let level = device.usableLevel(at: entry.date)
         return VStack(spacing: 5) {
             ZStack {
                 Circle().stroke(.primary.opacity(0.1), lineWidth: 5)
                 Circle().trim(from: 0, to: Double(level ?? 0) / 100).stroke(colour(device), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                Image(systemName: device.symbol).font(.system(size: family == .systemSmall ? 23 : 17)).foregroundStyle(colour(device))
+                deviceIcon(device, size: family == .systemSmall ? 23 : 17)
             }.frame(width: family == .systemSmall ? 58 : 42, height: family == .systemSmall ? 58 : 42)
             Text(level.map { "\($0)%" + (device.charging ? " ⚡︎" : "") } ?? (device.connected ? "Stale" : "Offline")).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
             Text(device.name).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 1 : 2).multilineTextAlignment(.center).frame(height: family == .systemSmall ? 12 : 24)
@@ -229,7 +289,7 @@ struct OrbitBatteryWidgetView: View {
         let level = device.usableLevel(at: entry.date)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 7) {
-                Image(systemName: device.symbol).frame(width: 20).foregroundStyle(colour(device))
+                deviceIcon(device, size: 12).frame(width: device.widgetEarbudSide == nil ? 20 : 25)
                 Text(device.name).lineLimit(1)
                 Spacer(minLength: 2)
                 if device.charging { Image(systemName: "bolt.fill").foregroundStyle(colour(device)) }

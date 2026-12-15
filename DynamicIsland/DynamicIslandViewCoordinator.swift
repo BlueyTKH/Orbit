@@ -198,6 +198,11 @@ class DynamicIslandViewCoordinator: ObservableObject {
         enforceMinimumNotchWidth()
     }
 
+    func clockActivityDidStart() {
+        guard !Defaults[.stayOnTimerTabAfterStarting], currentView != .home else { return }
+        currentView = .home
+    }
+
     var isHoverOpenSuppressed: Bool {
         Date() < hoverOpenSuppressedUntil
     }

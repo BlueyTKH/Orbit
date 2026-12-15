@@ -38,6 +38,7 @@ final class MacBatteryManager {
         let cycleCount: Int?
         let voltageVolts: Double?
         let currentAmps: Double?
+        let temperatureCelsius: Double?
         let batteryPowerWatts: Double?
         let adapterWatts: Int?
         let designCapacityMAh: Int?
@@ -48,6 +49,7 @@ final class MacBatteryManager {
             cycleCount: nil,
             voltageVolts: nil,
             currentAmps: nil,
+            temperatureCelsius: nil,
             batteryPowerWatts: nil,
             adapterWatts: nil,
             designCapacityMAh: nil,
@@ -68,26 +70,41 @@ final class MacBatteryManager {
     /// These read-only values use the same AppleSmartBattery properties that
     /// Sapphire's BatteryStatsReader/BatteryManager use. No privileged helper
     /// is needed; unsupported keys remain nil rather than becoming 0 or 100%.
-    func currentDiagnostics() -> BatteryDiagnostics {
+    func currentDiagnostics(includeTemperature: Bool = false) -> BatteryDiagnostics {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         guard service != 0 else { return .unavailable }
         defer { IOObjectRelease(service) }
 
+        func registryValue<Value>(_ key: String, of entry: io_registry_entry_t) -> Value? {
+            IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? Value
+        }
+
         func intValue(_ key: String) -> Int? {
-            if let property = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0),
-               let number = property.takeRetainedValue() as? NSNumber {
+            if let number: NSNumber = registryValue(key, of: service) {
                 return number.intValue
             }
             // Recent Apple silicon models expose raw capacities in BatteryData.
-            guard let property = IORegistryEntryCreateCFProperty(service, "BatteryData" as CFString, kCFAllocatorDefault, 0),
-                  let data = property.takeRetainedValue() as? [String: Any] else { return nil }
-            return (data[key] as? NSNumber)?.intValue
+            let data: [String: Any]? = registryValue("BatteryData", of: service)
+            return (data?[key] as? NSNumber)?.intValue
+        }
+
+        func packTemperature() -> Double? {
+            // macOS 27 publishes the measured temperature on the pack service.
+            let pack = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBatteryPack"))
+            guard pack != 0 else { return nil }
+            defer { IOObjectRelease(pack) }
+            let data: [String: Any]? = registryValue("BatteryData", of: pack)
+            return Self.decodeBatteryTemperature(data?["Temperature"] as? NSNumber)
         }
 
         let voltageMV = intValue("Voltage").flatMap { $0 > 0 ? $0 : nil }
         let currentMA = intValue("Amperage")
         let voltage = voltageMV.map { Double($0) / 1_000 }
         let current = currentMA.map { Double($0) / 1_000 }
+        let temperature = includeTemperature
+            ? packTemperature() ?? Self.decodeBatteryTemperature(registryValue("Temperature", of: service))
+            : nil
         let power = voltage.flatMap { volts in current.map { volts * $0 } }
         let design = intValue("DesignCapacity").flatMap { $0 > 100 ? $0 : nil }
         // On some Macs `MaxCapacity` is only a 0–100 charge percentage.
@@ -108,12 +125,20 @@ final class MacBatteryManager {
             cycleCount: intValue("CycleCount"),
             voltageVolts: voltage,
             currentAmps: current,
+            temperatureCelsius: temperature,
             batteryPowerWatts: power,
             adapterWatts: adapterWatts,
             designCapacityMAh: design,
             fullChargeCapacityMAh: full,
             calculatedHealthPercent: health
         )
+    }
+
+    static func decodeBatteryTemperature(_ raw: NSNumber?) -> Double? {
+        // Apple silicon reports the battery's Temperature in hundredths of °C.
+        guard let raw, CFGetTypeID(raw) != CFBooleanGetTypeID() else { return nil }
+        let celsius = raw.doubleValue / 100
+        return (-40...100).contains(celsius) ? celsius : nil
     }
 
     /// Newer macOS releases can hide raw capacity keys while System

@@ -87,9 +87,22 @@ class SettingsWindowController: NSWindowController {
     func prepareSettingsContent() {
         guard hostingView == nil, let window else { return }
         let view = NSHostingView(rootView: SettingsView(navigationState: navigationState))
-        view.sizingOptions = [] // Preserve frame-owned AppKit sizing protection.
+        view.sizingOptions = []
+        // Let AppKit own the window frame while SwiftUI lays out each form
+        // inside it. A hosting view used directly as the content view can
+        // resize the window when the active page or toolbar changes.
+        let size = window.contentRect(forFrameRect: window.frame).size
+        let container = NSView(frame: NSRect(origin: .zero, size: size))
+        view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            view.topAnchor.constraint(equalTo: container.topAnchor),
+            view.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
         hostingView = view
-        window.contentView = view
+        window.contentView = container
     }
 
     func releaseSettingsContent() {
