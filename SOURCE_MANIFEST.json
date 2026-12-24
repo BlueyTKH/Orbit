@@ -2326,8 +2326,8 @@
   },
   {
     "path": "DynamicIslandTests/MenuBarClearanceTests.swift",
-    "bytes": 131154,
-    "sha256": "9bda50b36158aca73d073399c5b6232caa200af4c7e23270f46ff8969ff8b126"
+    "bytes": 131230,
+    "sha256": "e79093c9319a2879fb8c073b0d1366fd5898866cef390b4113b3b78fb7368585"
   },
   {
     "path": "DynamicIslandTests/NetEaseLyricsTests.swift",

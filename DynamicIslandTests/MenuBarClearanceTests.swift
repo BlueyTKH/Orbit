@@ -302,15 +302,17 @@ final class MenuBarClearanceTests: XCTestCase {
     func testAccessorySettingsPreviewRowsFit() throws {
         let view = NSHostingView(rootView: Form { AccessoryConnectionSettings() }.formStyle(.grouped))
         view.sizingOptions = []
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 490, height: 520),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let viewport = CGRect(x: 0, y: 0, width: 490, height: 520)
+        view.frame = viewport
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.bounds.size, viewport.size)
+        XCTAssertFalse(view.hasAmbiguousLayout)
+        // Set TEST_RUNNER_ORBIT_SETTINGS_SNAPSHOTS=1 on an interactive Mac.
+        guard ProcessInfo.processInfo.environment["ORBIT_SETTINGS_SNAPSHOTS"] == "1" else { return }
+        let window = NSWindow(contentRect: viewport, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = view
         defer { window.contentView = nil }
         view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(view.bounds.size, window.contentLayoutRect.size)
-        // Hosted runners can stall caching an offscreen AppKit window. Still
-        // exercise layout there, and keep pixel attachments on a local Mac.
-        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" { return }
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let snapshot = XCTAttachment(data: try XCTUnwrap(bitmap.representation(using: .png, properties: [:])),
@@ -329,15 +331,17 @@ final class MenuBarClearanceTests: XCTestCase {
         Defaults[.enableWeatherBriefing] = true
         let view = NSHostingView(rootView: Form { NotchBriefingSettings() }.formStyle(.grouped))
         view.sizingOptions = []
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 500, height: 660),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let viewport = CGRect(x: 0, y: 0, width: 500, height: 660)
+        view.frame = viewport
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.bounds.size, viewport.size)
+        XCTAssertFalse(view.hasAmbiguousLayout)
+        // Set TEST_RUNNER_ORBIT_SETTINGS_SNAPSHOTS=1 on an interactive Mac.
+        guard ProcessInfo.processInfo.environment["ORBIT_SETTINGS_SNAPSHOTS"] == "1" else { return }
+        let window = NSWindow(contentRect: viewport, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = view
         defer { window.contentView = nil }
         view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(view.bounds.size, window.contentLayoutRect.size)
-        // Hosted runners can stall caching an offscreen AppKit window. Still
-        // exercise layout there, and keep pixel attachments on a local Mac.
-        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" { return }
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let snapshot = XCTAttachment(data: try XCTUnwrap(bitmap.representation(using: .png, properties: [:])),
