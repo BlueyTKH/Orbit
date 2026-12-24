@@ -77,13 +77,13 @@ struct MusicControllerSelectionView: View {
                 )
                 onContinue()
             })
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(OrbitGlassButton())
                 .controlSize(.large)
                 .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow)
+            OrbitGlassBackground()
                 .ignoresSafeArea()
         )
     }

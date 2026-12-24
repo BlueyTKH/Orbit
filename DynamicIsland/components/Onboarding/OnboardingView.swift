@@ -38,7 +38,7 @@ private let calendarService = CalendarService()
 struct OnboardingView: View {
     @State private var step: OnboardingStep = .welcome
     @State private var showFocusMonitoringChoice = false
-    @State private var didPresentFocusMonitoringChoice = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onFinish: () -> Void
     let onOpenSettings: () -> Void
 
@@ -47,7 +47,7 @@ struct OnboardingView: View {
             switch step {
             case .welcome:
                 WelcomeView {
-                    withAnimation(.easeInOut(duration: 0.6)) {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                         step = .cameraPermission
                     }
                 }
@@ -62,13 +62,13 @@ struct OnboardingView: View {
                     onAllow: {
                         Task {
                             await requestCameraPermission()
-                            withAnimation(.easeInOut(duration: 0.6)) {
+                            withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                                 step = .calendarPermission
                             }
                         }
                     },
                     onSkip: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                             step = .calendarPermission
                         }
                     }
@@ -84,13 +84,13 @@ struct OnboardingView: View {
                     onAllow: {
                         Task {
                             await requestCalendarPermission()
-                            withAnimation(.easeInOut(duration: 0.6)) {
+                            withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                                 step = .musicPermission
                             }
                         }
                     },
                     onSkip: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                             step = .musicPermission
                         }
                     }
@@ -100,7 +100,7 @@ struct OnboardingView: View {
             case .musicPermission:
                 MusicControllerSelectionView(
                     onContinue: {
-                        withAnimation(.easeInOut(duration: 0.6)) {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                             step = .profileSelection
                         }
                     }
@@ -111,7 +111,7 @@ struct OnboardingView: View {
                 ProfileSelectionView(
                     onContinue: { profiles in
                         applyProfileSettings(profiles)
-                        withAnimation(.easeInOut(duration: 0.6)) {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
                             step = .finished
                         }
                     }
@@ -123,10 +123,8 @@ struct OnboardingView: View {
             }
         }
         .frame(width: 400, height: 600)
-        .onAppear {
-            guard !didPresentFocusMonitoringChoice else { return }
-            didPresentFocusMonitoringChoice = true
-            showFocusMonitoringChoice = true
+        .onChange(of: step) { _, newStep in
+            if newStep == .finished { showFocusMonitoringChoice = true }
         }
         .confirmationDialog(
             "Focus detection mode",

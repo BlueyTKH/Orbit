@@ -196,11 +196,13 @@ class BatteryStatusViewModel: ObservableObject {
                 guard let self, self.accessoryCanvasActive else { return }
                 self.accessoryCanvasCleanup?.cancel()
                 guard !visible else { return }
+                let dismissedToken = self.activeTemporaryHUDToken
                 self.accessoryCanvasCleanup = Task { @MainActor [weak self] in
                     // Retain invisible drawing room through the existing dismissal.
                     try? await Task.sleep(for: .seconds(0.6))
-                    guard !Task.isCancelled else { return }
-                    self?.accessoryCanvasActive = false
+                    guard !Task.isCancelled, let self, self.activeTemporaryHUDToken == dismissedToken,
+                          !(self.coordinator.expandingView.show && self.coordinator.expandingView.type == .battery) else { return }
+                    self.accessoryCanvasActive = false
                 }
             }
     }

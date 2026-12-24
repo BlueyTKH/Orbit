@@ -62,6 +62,7 @@ class CalendarManager: ObservableObject {
 
     private init() {
         currentWeekStartDate = CalendarManager.startOfDay(Date())
+        refreshAuthorizationStatus()
         setupEventStoreChangedObserver()
         startLockScreenRefreshLoop()
         Task {
@@ -124,8 +125,18 @@ class CalendarManager: ObservableObject {
         ignoreEventStoreChangesUntil = Date().addingTimeInterval(selfInducedChangeSuppression)
     }
 
+    // Home can open before Settings ever runs the interactive access checks.
+    // Read the same permissions as CalendarService without prompting the user.
+    private func refreshAuthorizationStatus() {
+        let events = EKEventStore.authorizationStatus(for: .event)
+        let reminders = EKEventStore.authorizationStatus(for: .reminder)
+        if calendarAuthorizationStatus != events { calendarAuthorizationStatus = events }
+        if reminderAuthorizationStatus != reminders { reminderAuthorizationStatus = reminders }
+    }
+
     @MainActor
     func reloadCalendarAndReminderLists() async {
+        refreshAuthorizationStatus()
         let allCalendars = await calendarService.calendars()
         eventCalendars = allCalendars.filter { !$0.isReminder }
         reminderLists = allCalendars.filter { $0.isReminder }
@@ -249,6 +260,7 @@ class CalendarManager: ObservableObject {
     }
 
     func updateCurrentDate(_ date: Date) async {
+        refreshAuthorizationStatus()
         currentWeekStartDate = Calendar.current.startOfDay(for: date)
         await updateEvents(force: true)
         await updateLockScreenEvents(force: true)

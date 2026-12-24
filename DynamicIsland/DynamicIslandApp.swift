@@ -34,6 +34,7 @@ struct OrbitApp: App {
     var body: some Scene {
         MenuBarExtra("Orbit", systemImage: "waveform.path", isInserted: $showMenuBarIcon) {
             Button("Settings") {
+                guard OrbitAccess.shared.allowed else { OrbitAccess.shared.present(); return }
                 SettingsWindowController.shared.showWindow()
             }
             Button("Check for Updates…", action: updates.checkForUpdates)
@@ -172,6 +173,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleIncomingShelfURLs(_ urls: [URL]) -> Bool {
+        guard OrbitAccess.shared.allowed else { return false }
         let fileURLs = urls.filter(\.isFileURL)
         guard !fileURLs.isEmpty else { return false }
 
@@ -809,6 +811,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Unit tests load the model without starting live collectors or panels.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         #endif
+        if !AppRuntimeEnvironment.isUITesting {
+            OrbitAccess.shared.begin { [weak self] in self?.startOrbitServices() }
+            return
+        }
+        startOrbitServices()
+    }
+
+    private func startOrbitServices() {
         if !AppRuntimeEnvironment.isUITesting {
             OrbitUpdates.shared.start()
             OrbitClock.shared.start()

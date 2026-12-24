@@ -5,9 +5,9 @@
 
 Orbit puts music, your schedule and live controls in the Mac notch. On displays without a camera cutout, including Sidecar, the same controls open from a small pill in the menu bar.
 
-**Source version 3.0.23 · Build 1761** · [What changed](RELEASE_NOTES.md) · [Build from source](#build) · [Privacy](PRIVACY.md)
+**Free preview 3.1.0 · Build 1763** · [What changed](RELEASE_NOTES.md) · [Build from source](#build) · [Privacy](PRIVACY.md)
 
-Requires an Apple silicon Mac and macOS 14.6 or later. The bundled Now Playing adapter requires macOS 15 or later. This update is available as source. It does not include a new notarized installer.
+Requires an Apple silicon Mac and macOS 14.6 or later. The bundled Now Playing adapter requires macOS 15 or later. [Download the free preview](https://github.com/BlueyTKH/Orbit/releases/tag/v3.1.0-preview.1) or build from source. The preview is ad-hoc signed and has not been notarized by Apple. Read the [installation guidance](RELEASE_NOTES.md#installing-the-preview) first. There is no countdown or payment in this build.
 
 ## Around the notch
 

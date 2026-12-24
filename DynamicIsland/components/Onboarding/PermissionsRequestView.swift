@@ -37,7 +37,8 @@ struct PermissionRequestView: View {
                 .scaledToFit()
                 .frame(width: 70, height: 56)
                 .foregroundColor(.accentColor)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .padding(14)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
                 .accessibilityHidden(true)
                 .padding(.top, 32)
 
@@ -66,13 +67,13 @@ struct PermissionRequestView: View {
                 Button("Not Now") { onSkip() }
                     .buttonStyle(.bordered)
                 Button("Allow Access") { onAllow() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(OrbitGlassButton())
             }
             .padding(.top, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .background(
-            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow)
+            OrbitGlassBackground()
                 .ignoresSafeArea()
         )
     }

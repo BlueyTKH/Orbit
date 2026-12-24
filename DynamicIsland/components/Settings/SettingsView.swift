@@ -3846,6 +3846,7 @@ struct CalendarSettings: View {
 }
 
 struct About: View {
+    @ObservedObject private var access = OrbitAccess.shared
     @State private var showBuildNumber: Bool = false
     @ObservedObject private var updates = OrbitUpdates.shared
     var body: some View {
@@ -3853,10 +3854,9 @@ struct About: View {
             Form {
                 OrbitSettingsSection {
                     HStack {
-                        Text("Release name")
+                        Text("Orbit access")
                         Spacer()
-                        Text("Public")
-                            .foregroundStyle(.secondary)
+                        Button(access.label) { access.present() }
                     }
                     HStack {
                         Text("Version")

@@ -56,7 +56,7 @@ struct OnboardingFinishView: View {
                 .controlSize(.large)
 
                 Button("Finish", action: onFinish)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(OrbitGlassButton())
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
                 
@@ -77,7 +77,7 @@ struct OnboardingFinishView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow)
+            OrbitGlassBackground()
                 .ignoresSafeArea()
         )
     }

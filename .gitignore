@@ -168,3 +168,4 @@ TemporaryAssets/
 !DynamicIsland/Sparkle-LICENSE.txt
 !scripts/package_apple_silicon_release.sh
 !scripts/qa/check_apple_silicon_bundle.sh
+!scripts/package_free_preview.sh

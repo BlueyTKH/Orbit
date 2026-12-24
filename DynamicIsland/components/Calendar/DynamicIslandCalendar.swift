@@ -817,7 +817,14 @@ struct StandaloneCalendarView: View {
 
 struct EmptyEventsView: View {
     let selectedDate: Date
-    var accessAvailable = true
+    let accessAvailable: Bool
+
+    var message: String {
+        guard accessAvailable else { return String(localized: "Calendar access unavailable") }
+        return Calendar.current.isDateInToday(selectedDate)
+            ? String(localized: "No events today")
+            : String(localized: "No events")
+    }
 
     var body: some View {
         // Explicit spacing: the default VStack gap (8pt) applied equally between
@@ -828,8 +835,7 @@ struct EmptyEventsView: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(OrbitNotchPalette.signal)
                 .accessibilityHidden(true)
-            Text(!accessAvailable ? "Calendar access unavailable" :
-                 Calendar.current.isDateInToday(selectedDate) ? "No events today" : "No events")
+            Text(message)
                 .font(OrbitNotchPalette.label)
                 .foregroundStyle(OrbitNotchPalette.quietInk)
         }

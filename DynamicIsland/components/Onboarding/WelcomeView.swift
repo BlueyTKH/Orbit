@@ -25,62 +25,18 @@ import SwiftUI
 struct WelcomeView: View {
     var onGetStarted: (() -> Void)? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Spacer(minLength: 0)
-
-            Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 62, height: 62)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Welcome to Orbit")
-                    .font(.system(size: 32, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text("Control your music, keep a timer in view and see what’s next in your calendar from the top of your screen.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        OrbitSetupCard(title: "Welcome to Orbit", subtitle: "Your music, schedule and timers, together at the top of your screen.") {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("Pair music with a running clock", systemImage: "waveform")
+                Label("See what’s next on your calendar", systemImage: "calendar")
+                Label("Choose permissions as you go", systemImage: "hand.raised")
             }
-
-            Divider()
-
-            Text("Choose what to show and which permissions to allow during setup.")
+            .font(.system(size: 14, weight: .medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Set up Orbit") { onGetStarted?() }
+                .buttonStyle(OrbitGlassButton()).keyboardShortcut(.defaultAction)
+            Link("Privacy policy", destination: URL(string: "https://github.com/BlueyTKH/Orbit/blob/main/PRIVACY.md")!)
                 .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Button("Set up Orbit") { onGetStarted?() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.indigo)
-                    .keyboardShortcut(.defaultAction)
-
-                Spacer(minLength: 12)
-
-                if let privacyURL = URL(string: "https://github.com/BlueyTKH/Orbit/blob/main/PRIVACY.md") {
-                    Link("Privacy Policy", destination: privacyURL)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background {
-            ZStack {
-                VisualEffectView(material: .hudWindow, blendingMode: .behindWindow)
-                RadialGradient(colors: [.indigo.opacity(0.25), .clear], center: .topLeading,
-                               startRadius: 20, endRadius: 450)
-            }
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
         }
     }
-}
-
-#Preview {
-    WelcomeView()
 }

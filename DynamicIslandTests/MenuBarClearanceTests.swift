@@ -1,4 +1,6 @@
 import XCTest
+import CryptoKit
+import EventKit
 import AppKit
 import SwiftUI
 import Combine
@@ -8,6 +10,24 @@ import Defaults
 /// The screen these use is a 14" MacBook Pro: 1710pt wide, notch 185pt wide and
 /// centred, so the menu bar's left strip runs 0...762.5.
 final class MenuBarClearanceTests: XCTestCase {
+    @MainActor
+    func testCalendarAccessMatchesEventKitBeforeOpeningSettings() {
+        let manager = CalendarManager.shared
+        XCTAssertEqual(manager.calendarAuthorizationStatus, EKEventStore.authorizationStatus(for: .event))
+        XCTAssertEqual(manager.reminderAuthorizationStatus, EKEventStore.authorizationStatus(for: .reminder))
+    }
+
+    @MainActor
+    func testEmptyCalendarDistinguishesTodayOtherDatesAndMissingAccess() {
+        let today = Date.now
+        XCTAssertEqual(EmptyEventsView(selectedDate: today, accessAvailable: true).message,
+                       String(localized: "No events today"))
+        XCTAssertEqual(EmptyEventsView(selectedDate: .distantPast, accessAvailable: true).message,
+                       String(localized: "No events"))
+        XCTAssertEqual(EmptyEventsView(selectedDate: today, accessAvailable: false).message,
+                       String(localized: "Calendar access unavailable"))
+    }
+
     @MainActor
     func testAlarmKeepsItsDeadlineThroughSleepRelaunchAndClosedLid() throws {
         let suite = "OrbitClockTests." + UUID().uuidString
@@ -287,6 +307,10 @@ final class MenuBarClearanceTests: XCTestCase {
         window.contentView = view
         defer { window.contentView = nil }
         view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.bounds.size, window.contentLayoutRect.size)
+        // Hosted runners can stall caching an offscreen AppKit window. Still
+        // exercise layout there, and keep pixel attachments on a local Mac.
+        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" { return }
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let snapshot = XCTAttachment(data: try XCTUnwrap(bitmap.representation(using: .png, properties: [:])),
@@ -310,6 +334,10 @@ final class MenuBarClearanceTests: XCTestCase {
         window.contentView = view
         defer { window.contentView = nil }
         view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.bounds.size, window.contentLayoutRect.size)
+        // Hosted runners can stall caching an offscreen AppKit window. Still
+        // exercise layout there, and keep pixel attachments on a local Mac.
+        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" { return }
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let snapshot = XCTAttachment(data: try XCTUnwrap(bitmap.representation(using: .png, properties: [:])),
@@ -2100,6 +2128,51 @@ extension MenuBarClearanceTests {
                 XCTAssertLessThan(try XCTUnwrap(image.colorAt(x: i, y: j)).alphaComponent, 0.04)
             }
             XCTAssertGreaterThan(try XCTUnwrap(image.colorAt(x: x, y: y)).alphaComponent, 0.95)
+        }
+    }
+}
+
+extension MenuBarClearanceTests {
+    func testOrbitTrialBoundaryAndPrivateAccess() {
+        let start = Date(timeIntervalSince1970: 1800000000)
+        let end = start.addingTimeInterval(604800)
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: false, unlocked: false, start: nil, now: start), .preview)
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: true, unlocked: false, start: nil, now: start), .available)
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: true, unlocked: false, start: start, now: end.addingTimeInterval(-1)), .trial(end))
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: true, unlocked: false, start: start, now: end), .expired)
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: true, unlocked: false, start: end, now: start), .expired)
+        XCTAssertEqual(OrbitEntitlement.resolve(configured: false, unlocked: true, start: nil, now: end), .lifetime)
+        XCTAssertFalse(OrbitEntitlement.expired.allowed)
+        XCTAssertFalse(OrbitEntitlement.available.allowed)
+        XCTAssertTrue(OrbitEntitlement.preview.allowed)
+        XCTAssertTrue(OrbitEntitlement.lifetime.allowed)
+    }
+
+    func testOrbitOfflineLifetimeCode() throws {
+        let signer = Curve25519.Signing.PrivateKey()
+        let key = signer.publicKey.rawRepresentation
+        let message = "orbit1." + String(repeating: "a", count: 64)
+        let code = message + "." + (try signer.signature(for: Data(message.utf8))).base64EncodedString()
+        XCTAssertTrue(OrbitEntitlement.valid(code, key: key))
+        XCTAssertFalse(OrbitEntitlement.valid(code.replacingOccurrences(of: "aaaa", with: "bbbb"), key: key))
+        XCTAssertFalse(OrbitEntitlement.valid(code, key: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation))
+        XCTAssertFalse(OrbitEntitlement.valid("orbit1..", key: key))
+    }
+
+    @MainActor
+    func testOrbitAccessScreenSizes() throws {
+        for (index,state) in [OrbitEntitlement.available, .expired, .preview, .lifetime, .trial(Date())].enumerated() {
+            let screen = OrbitOffer(state: state, restoring: .constant(false), code: .constant(""), error: "",
+                                    start: {}, buy: {}, restore: {}, close: {})
+            let renderer = ImageRenderer(content: screen.frame(width: 416, height: 590)
+                .environment(\.colorScheme, index % 2 == 0 ? .dark : .light))
+            let image = try XCTUnwrap(renderer.cgImage)
+            XCTAssertEqual(image.width, 416)
+            XCTAssertEqual(image.height, 590)
+            if ProcessInfo.processInfo.environment["ORBIT_RENDER_ACCESS"] == "1" {
+                let bitmap = NSBitmapImageRep(cgImage: image)
+                try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/private/tmp/orbit1763-offer-\(index).png"))
+            }
         }
     }
 }

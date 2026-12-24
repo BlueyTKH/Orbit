@@ -118,6 +118,7 @@ class SettingsWindowController: NSWindowController {
     }
 
     func showWindow() {
+        guard OrbitAccess.shared.allowed else { OrbitAccess.shared.present(); return }
         // Recreate the graph with the remembered page/search, without hidden observers.
         prepareSettingsContent()
 

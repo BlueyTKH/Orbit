@@ -109,14 +109,14 @@ struct ProfileSelectionView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(OrbitGlassButton())
             .disabled(selectedProfiles.isEmpty)
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow)
+            OrbitGlassBackground()
                 .ignoresSafeArea()
         )
     }
